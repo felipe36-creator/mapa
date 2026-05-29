@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Mapa Social de Oaxaca — Henri Lefebvre</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --c-bg:#f7f5f0;
+  --c-white:#ffffff;
+  --c-panel:#ffffff;
+  --c-border:#e8e4dc;
+  --c-text:#2d2d2d;
+  --c-text2:#666;
+  --c-text3:#999;
+  --c-accent:#2d6a4f;
+  --c-accent2:#52b788;
+  --c-shadow:rgba(0,0,0,.08);
+  --c-shadow2:rgba(0,0,0,.16);
+  --radius:12px;
+  --radius-sm:8px;
+  --font:'Segoe UI',system-ui,sans-serif;
+
+  /* zone colors */
+  --z-residencial:#a8d5ba;
+  --z-turistica:#f9c74f;
+  --z-comercial:#f8961e;
+  --z-cultural:#9b5de5;
+  --z-salud:#e63946;
+  --z-educacion:#4361ee;
+  --z-gobierno:#3a86ff;
+  --z-industrial:#6c757d;
+  --z-marginada:#bc6c25;
+  --z-recreativa:#52b788;
+  --z-corporativa:#457b9d;
+}
+html,body{height:100%;font-family:var(--font);background:var(--c-bg);color:var(--c-text);overflow:hidden}
+
+/* ═══════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════ */
+#app{display:flex;flex-direction:column;height:100vh}
+
+/* TOP BAR */
+#topbar{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 16px;
+  background:var(--c-white);
+  border-bottom:1px solid var(--c-border);
+  box-shadow:0 2px 8px var(--c-shadow);
+  z-index:1000;flex-shrink:0;
+}
+#topbar .logo{
+  display:flex;align-items:center;gap:8px;
+  font-size:15px;font-weight:700;color:var(--c-accent);
+  white-space:nowrap;
+}
+#topbar .logo span{font-weight:400;color:var(--c-text2);font-size:12px}
+#search-box{
+  flex:1;max-width:320px;
+  display:flex;align-items:center;gap:8px;
+  background:#f0ede6;border:1px solid var(--c-border);
+  border-radius:24px;padding:7px 14px;
+}
+#search-box input{
+  border:none;background:transparent;outline:none;
+  font-size:13px;width:100%;color:var(--c-text);
+}
+#search-box svg{flex-shrink:0;opacity:.45}
+.tab-bar{
+  display:flex;gap:4px;margin-left:auto;
+}
+.tab-btn{
+  padding:7px 14px;border-radius:24px;border:1.5px solid var(--c-border);
+  font-size:12px;font-weight:600;cursor:pointer;
+  background:transparent;color:var(--c-text2);
+  transition:.2s all;white-space:nowrap;
+}
+.tab-btn.active{background:var(--c-accent);color:#fff;border-color:var(--c-accent)}
+.tab-btn:hover:not(.active){background:var(--c-bg);border-color:var(--c-accent)}
+
+/* MAIN AREA */
+#main{display:flex;flex:1;overflow:hidden;position:relative}
+
+/* MAP */
+#map{flex:1;height:100%;z-index:0}
+
+/* SIDEBAR */
+#sidebar{
+  width:340px;flex-shrink:0;
+  background:var(--c-panel);
+  border-left:1px solid var(--c-border);
+  overflow-y:auto;
+  display:flex;flex-direction:column;
+  transition:.3s transform;
+  z-index:100;
+}
+#sidebar.hidden{transform:translateX(100%)}
+.sidebar-header{
+  padding:16px 18px 12px;
+  border-bottom:1px solid var(--c-border);
+  display:flex;align-items:flex-start;justify-content:space-between;
+  position:sticky;top:0;background:var(--c-white);z-index:2;
+}
+.sidebar-header h2{font-size:15px;font-weight:700;color:var(--c-text);line-height:1.3}
+.sidebar-header p{font-size:12px;color:var(--c-text2);margin-top:3px}
+.close-btn{
+  width:28px;height:28px;border-radius:50%;border:none;
+  background:#f0ede6;cursor:pointer;font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:.15s;
+}
+.close-btn:hover{background:#e0ddd6}
+.sidebar-body{padding:16px 18px;flex:1}
+
+/* LEGEND PANEL (left) */
+#legend-panel{
+  position:absolute;left:12px;top:12px;z-index:500;
+  background:var(--c-white);border-radius:var(--radius);
+  box-shadow:0 4px 16px var(--c-shadow2);
+  padding:14px;width:200px;
+  transition:.3s;
+}
+#legend-panel h4{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--c-text2);margin-bottom:10px}
+.leg-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--c-text);margin-bottom:6px;cursor:pointer;border-radius:6px;padding:3px 4px;transition:.15s}
+.leg-item:hover{background:#f5f3ee}
+.leg-item.inactive{opacity:.4}
+.leg-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.leg-sq{width:14px;height:10px;border-radius:3px;flex-shrink:0}
+
+/* FLOATING CONTROLS */
+#map-controls{
+  position:absolute;right:355px;bottom:24px;z-index:500;
+  display:flex;flex-direction:column;gap:6px;
+}
+#map-controls.no-sidebar{right:16px}
+.ctrl-btn{
+  width:36px;height:36px;border-radius:8px;
+  background:var(--c-white);border:1px solid var(--c-border);
+  box-shadow:0 2px 8px var(--c-shadow);
+  cursor:pointer;font-size:17px;
+  display:flex;align-items:center;justify-content:center;
+  transition:.15s;
+}
+.ctrl-btn:hover{background:#f5f3ee}
+
+/* POPUP CUSTOM */
+.custom-popup .leaflet-popup-content-wrapper{
+  border-radius:var(--radius);
+  box-shadow:0 8px 32px var(--c-shadow2);
+  padding:0;overflow:hidden;border:none;
+}
+.custom-popup .leaflet-popup-content{margin:0;width:280px !important}
+.custom-popup .leaflet-popup-tip-container{display:none}
+.popup-img{width:100%;height:140px;object-fit:cover;background:#e8e4dc;display:flex;align-items:center;justify-content:center;font-size:40px}
+.popup-body{padding:14px}
+.popup-cat{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--c-accent2);margin-bottom:4px}
+.popup-title{font-size:15px;font-weight:700;color:var(--c-text);margin-bottom:6px}
+.popup-desc{font-size:12px;color:var(--c-text2);line-height:1.6;margin-bottom:10px}
+.popup-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.meta-tag{background:#f0ede6;border-radius:20px;padding:3px 10px;font-size:11px;color:var(--c-text2)}
+.popup-actions{display:flex;gap:8px}
+.btn-primary{
+  background:var(--c-accent);color:#fff;border:none;
+  border-radius:8px;padding:8px 14px;font-size:12px;font-weight:600;
+  cursor:pointer;flex:1;transition:.15s;
+}
+.btn-primary:hover{background:#245a40}
+.btn-secondary{
+  background:#f0ede6;color:var(--c-text);border:none;
+  border-radius:8px;padding:8px 14px;font-size:12px;font-weight:600;
+  cursor:pointer;transition:.15s;
+}
+.btn-secondary:hover{background:#e5e2d8}
+
+/* SIDEBAR CONTENT STYLES */
+.s-badge{
+  display:inline-block;padding:4px 10px;border-radius:20px;
+  font-size:11px;font-weight:700;margin-bottom:10px;
+}
+.s-badge.green{background:#d4edda;color:#1a5c2a}
+.s-badge.amber{background:#fff3cd;color:#856404}
+.s-badge.red{background:#fde8e8;color:#7a1f1f}
+.s-badge.blue{background:#d6eaf8;color:#1a4f7a}
+.s-badge.purple{background:#ede7f6;color:#4a148c}
+.s-section{margin-bottom:18px}
+.s-section h3{font-size:13px;font-weight:700;color:var(--c-text);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.s-section h3::before{content:'';display:block;width:3px;height:14px;border-radius:2px;background:var(--c-accent)}
+.s-section p,.s-section li{font-size:12px;color:var(--c-text2);line-height:1.65}
+.s-section ul{padding-left:16px}
+.s-section li{margin-bottom:3px}
+.s-divider{border:none;border-top:1px solid var(--c-border);margin:14px 0}
+.consequence-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.con-card{border-radius:8px;padding:10px;font-size:11px;line-height:1.5}
+.con-card.pos{background:#eaf7f0;color:#1a5c2a}
+.con-card.neg{background:#fdecea;color:#7a1f1f}
+.con-card strong{display:block;margin-bottom:3px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.voice-card{
+  background:#f9f7f3;border-radius:10px;padding:12px;
+  border-left:3px solid var(--c-accent2);margin-bottom:10px;
+}
+.voice-card .quote{font-size:12px;font-style:italic;color:var(--c-text2);line-height:1.6;margin-bottom:6px}
+.voice-card .speaker{font-size:11px;font-weight:600;color:var(--c-accent)}
+.indicator-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.indicator-row .label{font-size:12px;color:var(--c-text2);flex:1}
+.indicator-bar{height:6px;border-radius:3px;background:#e8e4dc;flex:1.5;overflow:hidden}
+.indicator-fill{height:100%;border-radius:3px;transition:.6s width}
+.indicator-val{font-size:11px;font-weight:700;color:var(--c-text);width:30px;text-align:right}
+.project-step{
+  display:flex;gap:10px;margin-bottom:12px;
+}
+.step-num{
+  width:24px;height:24px;border-radius:50%;background:var(--c-accent);
+  color:#fff;font-size:11px;font-weight:700;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.step-content{flex:1}
+.step-content h4{font-size:12px;font-weight:700;color:var(--c-text);margin-bottom:2px}
+.step-content p{font-size:11px;color:var(--c-text2);line-height:1.5}
+.zone-emoji{font-size:36px;text-align:center;margin-bottom:12px;display:block}
+.status-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;margin-bottom:12px;
+}
+.status-pill.realizado{background:#d4edda;color:#1a5c2a}
+.status-pill.parcial{background:#fff3cd;color:#856404}
+.status-pill.no-realizado{background:#fde8e8;color:#7a1f1f}
+.status-pill::before{content:'●';font-size:8px}
+
+/* OVERLAY MODE LABELS on map */
+.zone-label{
+  background:transparent;border:none;
+  font-size:11px;font-weight:700;color:#333;
+  text-shadow:0 1px 3px rgba(255,255,255,.8);
+  pointer-events:none;
+}
+
+/* INFO BOX bottom-center */
+#info-hint{
+  position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+  background:var(--c-white);border-radius:24px;
+  padding:8px 18px;font-size:12px;color:var(--c-text2);
+  box-shadow:0 4px 16px var(--c-shadow2);
+  z-index:500;pointer-events:none;opacity:1;transition:.3s;
+}
+
+/* RESPONSIVE */
+@media(max-width:700px){
+  #sidebar{position:absolute;right:0;top:0;height:100%;width:100%;max-width:400px}
+  #legend-panel{display:none}
+  .tab-btn span{display:none}
+  #map-controls{right:12px}
+  #map-controls.no-sidebar{right:12px}
+}
+@media(max-width:480px){
+  #topbar .logo span{display:none}
+  #search-box{display:none}
+}
+
+/* Leaflet overrides */
+.leaflet-control-zoom{border-radius:var(--radius-sm) !important;border:1px solid var(--c-border) !important;box-shadow:0 4px 12px var(--c-shadow) !important}
+.leaflet-control-zoom a{border-radius:6px !important;color:var(--c-text) !important;font-size:16px !important}
+.leaflet-popup-close-button{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="logo">
+      🗺️ Mapa Social Oaxaca <span>· Henri Lefebvre · CECyTE Plantel 25</span>
+    </div>
+    <div id="search-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input id="search-input" type="text" placeholder="Buscar zona, lugar o categoría…"/>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn" data-space="percibido" onclick="switchSpace('percibido')"><span>1. </span>Espacio Percibido</button>
+      <button class="tab-btn active" data-space="concebido" onclick="switchSpace('concebido')"><span>2. </span>Espacio Concebido</button>
+      <button class="tab-btn" data-space="vivido" onclick="switchSpace('vivido')"><span>3. </span>Espacio Vivido</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- LEGEND -->
+    <div id="legend-panel">
+      <h4>Leyenda</h4>
+      <div id="legend-items"></div>
+    </div>
+
+    <!-- FLOATING CONTROLS -->
+    <div id="map-controls" class="no-sidebar">
+      <button class="ctrl-btn" title="Centrar mapa" onclick="centerMap()">⊕</button>
+      <button class="ctrl-btn" title="Mostrar/ocultar leyenda" onclick="toggleLegend()">☰</button>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div id="sidebar" class="hidden">
+      <div class="sidebar-header">
+        <div>
+          <h2 id="sb-title">Información</h2>
+          <p id="sb-subtitle"></p>
+        </div>
+        <button class="close-btn" onclick="closeSidebar()">✕</button>
+      </div>
+      <div class="sidebar-body" id="sb-body"></div>
+    </div>
+  </div>
+
+  <div id="info-hint">Haz clic en una zona o marcador del mapa para ver información</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   DATA — Lugares, zonas y proyectos de Oaxaca de Juárez
+═══════════════════════════════════════════════════════════ */
+
+// Coordenadas reales del centro de Oaxaca
+const OAX_CENTER = [17.0732, -96.7266];
+
+// ── ZONAS (polígonos aproximados reales) ──────────────────
+const ZONES = {
+  percibido:[
+    {
+      id:'centro', name:'Centro Histórico', type:'turistica', emoji:'🏛️',
+      coords:[[17.084,-96.736],[17.084,-96.718],[17.068,-96.718],[17.068,-96.736]],
+      color:'#f9c74f', opacity:.35,
+      realidad:'El corazón colonial de Oaxaca, declarado Patrimonio de la Humanidad en 1987. Concentra la oferta turística, gastronómica y cultural más intensa de la ciudad.',
+      organizacion_original:false,
+      organizadores:'Poder colonial español (s. XVI) + gobierno estatal actual + sector turístico privado.',
+      pros:['Atrae más de 6 millones de turistas anuales (2023-24)','Rehabilitación y conservación del patrimonio arquitectónico','Derrama económica de $21,909 millones de pesos (2023-24)'],
+      cons:['Desplazamiento de familias por aumento de rentas','Folklorización y mercantilización de la cultura indígena','Pérdida de identidad comunitaria de los barrios históricos'],
+    },
+    {
+      id:'jalatlaco', name:'Barrio de Jalatlaco', type:'residencial', emoji:'🏘️',
+      coords:[[17.074,-96.730],[17.074,-96.723],[17.066,-96.723],[17.066,-96.730]],
+      color:'#a8d5ba', opacity:.4,
+      realidad:'Barrio tradicional en proceso acelerado de gentrificación. Sus calles empedradas y arquitectura colonial lo convierten en destino turístico que expulsa a sus habitantes originales.',
+      organizacion_original:false,
+      organizadores:'Inversionistas inmobiliarios privados + plataformas como Airbnb + demanda de nómadas digitales.',
+      pros:['Conservación arquitectónica del barrio histórico','Atractivo económico que genera empleos en turismo'],
+      cons:['Rentas que se triplicaron en 2 años desplazando a vecinos originales','Conversión de viviendas en alquileres temporales (Airbnb)'],
+    },
+    {
+      id:'sanfelipe', name:'San Felipe del Agua', type:'residencial', emoji:'🏡',
+      coords:[[17.100,-96.740],[17.100,-96.720],[17.082,-96.720],[17.082,-96.740]],
+      color:'#a8d5ba', opacity:.35,
+      realidad:'Zona residencial de alto nivel al norte de la ciudad. Pavimentación completa, áreas verdes privadas, vigilancia privada y acceso a servicios de calidad. El suelo urbano más caro de Oaxaca.',
+      organizacion_original:false,
+      organizadores:'Desarrolladores inmobiliarios privados + clase alta regional.',
+      pros:['Servicios urbanos de alta calidad','Ejemplo de urbanización planificada con infraestructura completa'],
+      cons:['Segregación socioespacial excluyente','Especulación inmobiliaria que eleva precios en toda la ciudad'],
+    },
+    {
+      id:'industrial', name:'Zona Industrial / Corredor Huitzo', type:'industrial', emoji:'🏭',
+      coords:[[17.095,-96.760],[17.095,-96.745],[17.080,-96.745],[17.080,-96.760]],
+      color:'#adb5bd', opacity:.35,
+      realidad:'Corredor de manufactura, logística y comercio al norte-poniente. Emplea a miles de trabajadores de colonias periféricas que realizan traslados de 1-2 horas diarias en transporte público deficiente.',
+      organizacion_original:false,
+      organizadores:'Gobierno estatal + iniciativa privada industrial.',
+      pros:['Genera miles de empleos formales en la región','Dinamiza la economía metropolitana'],
+      cons:['Trabajadores con traslados largos y salarios bajos','Contaminación y presión sobre infraestructura vial'],
+    },
+    {
+      id:'abastos', name:'Zona Comercial / Abastos', type:'comercial', emoji:'🛒',
+      coords:[[17.070,-96.740],[17.070,-96.730],[17.060,-96.730],[17.060,-96.740]],
+      color:'#f8961e', opacity:.35,
+      realidad:'El Mercado de Abastos es el más grande del estado. Concentra economía popular, artesanías y gastronomía local. El Mercado 20 de Noviembre es icónico mundialmente por su comida.',
+      organizacion_original:true,
+      organizadores:'Comerciantes organizados + gobierno municipal.',
+      pros:['Motor de la economía popular de toda la región','Espacio de identidad cultural y gastronomía zapoteca reconocida mundialmente'],
+      cons:['Presión turística que desvirtúa la función original de abasto','Competencia desleal de franquicias y comercio formal'],
+    },
+    {
+      id:'periferia', name:'Periferia Sur / Colonias Marginadas', type:'marginada', emoji:'🏚️',
+      coords:[[17.058,-96.740],[17.058,-96.715],[17.042,-96.715],[17.042,-96.740]],
+      color:'#bc6c25', opacity:.3,
+      realidad:'Asentamientos populares e informales al sur y oriente. Calles sin pavimentar, agua intermitente (cada 3-7 días), sin hospitales cercanos. Alta densidad y bajos ingresos. Rezago social documentado por CONAPO.',
+      organizacion_original:false,
+      organizadores:'Crecimiento urbano informal no regulado + migración interna.',
+      pros:['Comunidad con fuertes lazos sociales y redes de apoyo mutuo','Vivienda asequible para población de bajos ingresos'],
+      cons:['Servicios básicos deficientes: agua, drenaje, pavimento','Lejanía de servicios de salud, educación y trabajo'],
+    },
+    {
+      id:'uabjo', name:'Zona Universitaria / UABJO', type:'educacion', emoji:'🎓',
+      coords:[[17.072,-96.745],[17.072,-96.736],[17.064,-96.736],[17.064,-96.745]],
+      color:'#4361ee', opacity:.3,
+      realidad:'Ciudad Universitaria de la UABJO concentra miles de estudiantes. Zona dinámica con vida cultural activa, cafeterías y comercio estudiantil. Centro de producción intelectual y social.',
+      organizacion_original:true,
+      organizadores:'Gobierno estatal + autonomía universitaria.',
+      pros:['Centro de formación profesional para toda la región','Movilidad social ascendente para jóvenes oaxaqueños'],
+      cons:['Déficit de infraestructura universitaria frente al crecimiento estudiantil','Desconexión entre oferta académica y mercado laboral local'],
+    },
+    {
+      id:'cultural', name:'Zona Cultural / Parque El Llano', type:'cultural', emoji:'🎭',
+      coords:[[17.078,-96.728],[17.078,-96.720],[17.072,-96.720],[17.072,-96.728]],
+      color:'#9b5de5', opacity:.3,
+      realidad:'El Jardín Etnobotánico, el Museo de las Culturas, el Teatro Macedonio Alcalá y el Parque El Llano forman el núcleo cultural de la ciudad. Accesibles pero orientados principalmente al visitante.',
+      organizacion_original:true,
+      organizadores:'Gobierno estatal + INAH + inversión cultural.',
+      pros:['Preservación del patrimonio cultural indígena y colonial','Espacio público de convivencia para toda la ciudadanía'],
+      cons:['Creciente orientación hacia el turismo sobre las necesidades locales','Eventos culturales con precios fuera del alcance de la población de bajos ingresos'],
+    },
+    {
+      id:'gobierno', name:'Zona Gubernamental', type:'gobierno', emoji:'🏛️',
+      coords:[[17.080,-96.726],[17.080,-96.720],[17.074,-96.720],[17.074,-96.726]],
+      color:'#3a86ff', opacity:.3,
+      realidad:'Palacio de Gobierno, Presidencia Municipal, Congreso Estatal y principales secretarías. Concentran las decisiones sobre el ordenamiento territorial de toda la ciudad.',
+      organizacion_original:true,
+      organizadores:'Estado colonial → República → Gobierno estatal contemporáneo.',
+      pros:['Centralización eficiente de la administración pública','Accesibilidad al primer cuadro para trámites ciudadanos'],
+      cons:['Decisiones territoriales que privilegian turismo sobre bienestar ciudadano','Corrupción en permisos urbanos que permite desarrollos irregulares'],
+    },
+    {
+      id:'corporativa', name:'Zona Corporativa / Oficinas', type:'corporativa', emoji:'🏢',
+      coords:[[17.076,-96.718],[17.076,-96.710],[17.068,-96.710],[17.068,-96.718]],
+      color:'#457b9d', opacity:.3,
+      realidad:'Corredor de oficinas privadas, despachos y empresas de servicios. Concentrado principalmente en Av. Juárez y aledañas. Empleo formal para clase media calificada.',
+      organizacion_original:false,
+      organizadores:'Iniciativa privada + crecimiento económico del sector servicios.',
+      pros:['Empleo formal calificado y bien remunerado','Inversión privada que fortalece la base fiscal municipal'],
+      cons:['Congestión vial en horas pico alrededor de la zona','Especulación inmobiliaria comercial que eleva rentas en el entorno'],
+    },
+    {
+      id:'recreativa', name:'Zonas Recreativas / Parques', type:'recreativa', emoji:'🌳',
+      coords:[[17.088,-96.730],[17.088,-96.720],[17.082,-96.720],[17.082,-96.730]],
+      color:'#52b788', opacity:.3,
+      realidad:'Parque El Llano, campos deportivos de colonias, canchas comunitarias. El acceso a espacios recreativos es muy desigual: zonas de altos ingresos tienen clubes privados; la periferia apenas tiene canchas sin mantenimiento.',
+      organizacion_original:false,
+      organizadores:'Municipio + gobierno estatal + organizaciones comunitarias.',
+      pros:['Espacios de convivencia y deporte para la ciudadanía','Pulmón verde en una ciudad en crecimiento'],
+      cons:['Distribución desigual: centros bien equipados vs. periferia sin canchas','Mantenimiento deficiente en zonas populares'],
+    },
+  ],
+  concebido:[
+    {id:'p1_corredor',name:'P1: Corredor Turístico Macedonio Alcalá',type:'proyecto_turismo',color:'#e63946',opacity:.25,
+     coords:[[17.082,-96.728],[17.075,-96.721],[17.070,-96.725],[17.076,-96.733]],emoji:'🚶'},
+    {id:'p2_parque',name:'P2: Parque Lineal / Corredor Verde Sur',type:'proyecto_verde',color:'#52b788',opacity:.25,
+     coords:[[17.062,-96.745],[17.062,-96.720],[17.050,-96.720],[17.050,-96.745]],emoji:'🌿'},
+    {id:'p3_brt',name:'P3: Sistema BRT Transporte Masivo',type:'proyecto_transporte',color:'#4361ee',opacity:.25,
+     coords:[[17.090,-96.760],[17.070,-96.760],[17.070,-96.700],[17.090,-96.700]],emoji:'🚌'},
+    {id:'p4_norte',name:'P4: Desarrollo Inmobiliario Norte',type:'proyecto_inmobiliario',color:'#9b5de5',opacity:.25,
+     coords:[[17.105,-96.745],[17.105,-96.720],[17.092,-96.720],[17.092,-96.745]],emoji:'🏗️'},
+    {id:'p5_agencias',name:'P5: Plan Parcial Agencias Municipales',type:'proyecto_social',color:'#f4a261',opacity:.25,
+     coords:[[17.058,-96.750],[17.058,-96.715],[17.040,-96.715],[17.040,-96.750]],emoji:'🏘️'},
+  ],
+  vivido:[]
+};
+
+// ── MARCADORES (lugares reales con coordenadas exactas) ──
+const MARKERS = [
+  // HOTELES
+  {id:'m1',cat:'hotel',name:'Hotel Camino Real Oaxaca',lat:17.0780,lng:-96.7245,emoji:'🏨',
+   dir:'Calle 5 de Mayo 300, Centro',hours:'24 horas',
+   desc:'Hotel de lujo en el ex-convento de Santa Catalina de Siena (s. XVI). Icono de la hotelería patrimonial oaxaqueña.',
+   tags:['5 estrellas','Patrimonio','Turismo de lujo']},
+  {id:'m2',cat:'hotel',name:'Casa Crespo Hotel Boutique',lat:17.0765,lng:-96.7260,emoji:'🏨',
+   dir:'Calle Morelos 311, Centro',hours:'24 horas',
+   desc:'Hotel boutique en casona colonial. Ejemplo del auge de alojamiento de diseño en el centro histórico.',
+   tags:['Boutique','Colonial','Gastronomía']},
+  // HOSPITALES
+  {id:'m3',cat:'hospital',name:'Hospital General "Dr. Aurelio Valdivieso"',lat:17.0695,lng:-96.7200,emoji:'🏥',
+   dir:'Av. Veteranos de la Revolución s/n',hours:'24 horas',
+   desc:'Principal hospital público de la capital oaxaqueña. Atiende a toda la población sin seguridad social del estado, frecuentemente saturado.',
+   tags:['Público','SESA','Alta demanda']},
+  {id:'m4',cat:'hospital',name:'HRAEO – Hospital Regional Alta Especialidad',lat:17.0510,lng:-96.7180,emoji:'🏥',
+   dir:'Km 9.5 Carr. Oaxaca-Coyotepec',hours:'24 horas',
+   desc:'Hospital de referencia estatal para especialidades. Ubicado en la periferia sur, de difícil acceso para la mayoría de la población.',
+   tags:['Público','Especialidades','Periferia']},
+  {id:'m5',cat:'hospital',name:'Hospital IMSS Oaxaca',lat:17.0740,lng:-96.7290,emoji:'🏥',
+   dir:'Av. Independencia 706',hours:'24 horas',
+   desc:'Unidad médica del IMSS para trabajadores formales afiliados. Cobertura limitada a derechohabientes.',
+   tags:['IMSS','Seguridad social','Trabajadores']},
+  // ESCUELAS / UNIVERSIDADES
+  {id:'m6',cat:'universidad',name:'UABJO – Ciudad Universitaria',lat:17.0668,lng:-96.7415,emoji:'🎓',
+   dir:'Av. Universidad s/n',hours:'7:00–21:00',
+   desc:'Universidad Autónoma Benito Juárez de Oaxaca. Principal institución de educación superior del estado, con más de 30,000 estudiantes.',
+   tags:['Pública','Autónoma','30,000+ estudiantes']},
+  {id:'m7',cat:'universidad',name:'Instituto Tecnológico de Oaxaca',lat:17.0820,lng:-96.7100,emoji:'🎓',
+   dir:'Av. Ing. Víctor Bravo Ahuja 125',hours:'7:00–20:00',
+   desc:'Institución tecnológica federal formadora de ingenieros y técnicos especializados para el mercado laboral regional.',
+   tags:['Federal','Tecnológico','Ingeniería']},
+  {id:'m8',cat:'primaria',name:'Esc. Primaria "Benito Juárez"',lat:17.0750,lng:-96.7260,emoji:'🏫',
+   dir:'Calle Reforma 210, Centro',hours:'8:00–13:00',
+   desc:'Escuela primaria federal del centro histórico. Alta matrícula y edificio histórico con espacio insuficiente.',
+   tags:['Federal','Primaria','Centro']},
+  // MUSEOS / CULTURA
+  {id:'m9',cat:'museo',name:'Museo de las Culturas de Oaxaca',lat:17.0798,lng:-96.7229,emoji:'🏛️',
+   dir:'Macedonio Alcalá s/n, Ex-convento Sto. Domingo',hours:'10:00–18:00 (cerrado lunes)',
+   desc:'Uno de los museos más importantes de México. Alberga el Tesoro de Monte Albán y piezas arqueológicas zapotecas y mixtecas.',
+   tags:['INAH','Patrimonio','Arqueología']},
+  {id:'m10',cat:'museo',name:'Teatro Macedonio Alcalá',lat:17.0772,lng:-96.7228,emoji:'🎭',
+   dir:'Av. Independencia esq. 5 de Mayo',hours:'Según función',
+   desc:'Teatro neoclásico de 1909 con capacidad de 1,300 personas. Principal recinto cultural y artístico de Oaxaca.',
+   tags:['Patrimonio','Teatro','Siglo XIX']},
+  {id:'m11',cat:'museo',name:'Jardín Etnobotánico de Oaxaca',lat:17.0793,lng:-96.7235,emoji:'🌱',
+   dir:'Reforma s/n, Centro',hours:'10:00–18:00',
+   desc:'Colección de flora endémica de Oaxaca dentro del ex-convento de Santo Domingo. Proyecto de Francisco Toledo.',
+   tags:['Cultura','Biodiversidad','Toledo']},
+  // MERCADOS / COMERCIO
+  {id:'m12',cat:'mercado',name:'Mercado de Abastos',lat:17.0617,lng:-96.7344,emoji:'🛒',
+   dir:'Trujano s/n, Barrio del Marquesado',hours:'5:00–18:00',
+   desc:'Mercado más grande del estado. Abastece a toda la ciudad y región. Centro de economía popular y comercio de artesanías.',
+   tags:['Popular','Regional','Artesanías']},
+  {id:'m13',cat:'mercado',name:'Mercado 20 de Noviembre',lat:17.0742,lng:-96.7266,emoji:'🍽️',
+   dir:'20 de Noviembre s/n, Centro',hours:'8:00–20:00',
+   desc:'Mercado gastronómico icónico. Sus pasillos de humo y tlayudas son reconocidos mundialmente. Declarado área de importancia cultural.',
+   tags:['Gastronomía','Turístico','Patrimonio']},
+  // MONUMENTOS
+  {id:'m14',cat:'monumento',name:'Zócalo de Oaxaca',lat:17.0724,lng:-96.7243,emoji:'🏛️',
+   dir:'Plaza de la Constitución, Centro',hours:'24 horas',
+   desc:'Corazón histórico y político de Oaxaca. Escenario de fiestas, protestas y vida cotidiana. Rodeado de portales coloniales del s. XVI.',
+   tags:['Patrimonio','Histórico','Espacio público']},
+  {id:'m15',cat:'monumento',name:'Templo de Santo Domingo de Guzmán',lat:17.0809,lng:-96.7228,emoji:'⛪',
+   dir:'Macedonio Alcalá esq. Gurrión',hours:'7:00–13:00 / 16:00–20:00',
+   desc:'Templo barroco del s. XVII, símbolo arquitectónico de Oaxaca. Su fachada es una de las más ornamentadas de México.',
+   tags:['Barroco','s. XVII','UNESCO']},
+  {id:'m16',cat:'monumento',name:'Monte Albán',lat:17.0441,lng:-96.7675,emoji:'🏺',
+   dir:'Carr. Monte Albán km 9',hours:'8:00–17:00',
+   desc:'Zona arqueológica zapoteca (500 a.C. – 700 d.C.). Primera ciudad de América. Patrimonio de la Humanidad UNESCO desde 1987.',
+   tags:['Zapoteca','UNESCO','Arqueología']},
+  // PARQUES
+  {id:'m17',cat:'parque',name:'Parque El Llano',lat:17.0698,lng:-96.7181,emoji:'🌳',
+   dir:'Av. Juárez y Calle M. Bravo',hours:'24 horas',
+   desc:'Principal parque urbano de la ciudad. Espacio de convivencia, deporte y recreación para familias oaxaqueñas de todos los estratos.',
+   tags:['Espacio público','Recreación','Gratuito']},
+  // HOTELES (más)
+  {id:'m18',cat:'hotel',name:'Airbnbs Centro / Jalatlaco',lat:17.0760,lng:-96.7240,emoji:'🏠',
+   dir:'Barrio de Jalatlaco y Centro Histórico',hours:'Según anfitrión',
+   desc:'Alta concentración de alojamientos Airbnb que ha desplazado vivienda permanente. Precios de $400 a $2,000 pesos/noche.',
+   tags:['Airbnb','Gentrificación','Turismo digital']},
+];
+
+// ── DATOS PROYECTOS URBANOS (espacio concebido) ─────────
+const PROYECTOS = {
+  p1_corredor:{
+    name:'Corredor Turístico Macedonio Alcalá',
+    icono:'🚶‍♂️',
+    status:'realizado',
+    statusLabel:'Realizado',
+    consiste:'Peatonalización y rehabilitación del andador que conecta el Zócalo con el Templo de Santo Domingo. Incluye iluminación patrimonial, banquetas ampliadas, restricción vehicular total y mobiliario urbano.',
+    objetivo:'Convertir el centro histórico en un destino turístico de clase mundial protegiendo el patrimonio arquitectónico colonial del tráfico y la contaminación.',
+    beneficiarios:'Turistas nacionales e internacionales, hoteles boutique, restaurantes y comercios del andador. En segundo plano, el erario por derrama fiscal.',
+    porQue:'Por la presión de organismos internacionales (UNESCO) para preservar el patrimonio y por la apuesta del gobierno estatal por el turismo como motor económico.',
+    quien:'Gobierno del Estado de Oaxaca + Fonatur + inversión privada hotelera y restaurantera.',
+    consecuencias_pos:['Aumento del 40% en afluencia turística al centro desde su implementación','Conservación del patrimonio arquitectónico colonial del siglo XVI y XVII'],
+    consecuencias_neg:['Desplazamiento de comerciantes tradicionales que no pueden pagar rentas en la zona rehabilitada','Encarecimiento del suelo en el entorno inmediato que expulsa a familias de bajos ingresos'],
+    si_se_hubiera:'Ya se realizó. Sin él, el centro histórico habría perdido valor patrimonial y turístico.',
+  },
+  p2_parque:{
+    name:'Parque Lineal / Corredor Verde Sur',
+    icono:'🌿',
+    status:'parcial',
+    statusLabel:'Ejecución parcial',
+    consiste:'Corredor de áreas verdes, ciclovías y andadores peatonales a lo largo del borde sur de la ciudad (bordo del río Atoyac y periferia sur), vinculando agencias municipales marginadas con el centro.',
+    objetivo:'Reducir la brecha de equipamiento urbano entre el centro y la periferia sur; mejorar movilidad no motorizada y proveer espacios recreativos a colonias sin parques.',
+    beneficiarios:'Habitantes de colonias populares del sur: San Agustín de las Juntas, Santa Cruz Xoxocotlán, Dolores y asentamientos informales.',
+    porQue:'Por la presión social de comunidades periféricas que carecen de espacios públicos y verdes y por mandatos del Plan Municipal de Desarrollo.',
+    quien:'Municipio de Oaxaca + SEDATU (Secretaría de Desarrollo Agrario, Territorial y Urbano).',
+    consecuencias_pos:['De completarse: mejoraría calidad de vida y salud pública en zonas con mayor rezago','Conectividad no motorizada que reduciría dependencia del transporte colectivo deficiente'],
+    consecuencias_neg:['Al ejecutarse solo parcialmente, genera falsas expectativas en comunidades que siguen sin servicios','Riesgo de gentrificación en zonas mejoradas si no hay regulación de rentas'],
+    si_se_hubiera:'Habría reducido el rezago en servicios públicos de la periferia sur y mejorado la cohesión territorial de la zona metropolitana.',
+  },
+  p3_brt:{
+    name:'Sistema BRT – Transporte Masivo Oaxaca',
+    icono:'🚌',
+    status:'no-realizado',
+    statusLabel:'No realizado',
+    consiste:'Sistema de Bus de Tránsito Rápido (BRT) con carriles exclusivos sobre el eje vial principal (Calzada Madero – Av. Independencia – Periférico), frecuencias de 5 min y estaciones techadas.',
+    objetivo:'Descongestionar el tráfico del centro, reducir tiempos de desplazamiento de trabajadores periféricos y disminuir la contaminación del transporte informal.',
+    beneficiarios:'Toda la población, especialmente los 200,000+ trabajadores de colonias periféricas que invierten 1-3 horas diarias en transporte.',
+    porQue:'Por el colapso del sistema de transporte informal (combis y taxis colectivos) y la presión de organizaciones ciudadanas que demandan movilidad digna.',
+    quien:'Gobierno del Estado (propuesto) + Banco Interamericano de Desarrollo (BID) como posible financiador.',
+    consecuencias_pos:['Habría reducido 60% los tiempos de traslado de la periferia al centro','Reduciría emisiones de CO₂ y congestión en las 4 principales avenidas'],
+    consecuencias_neg:['Su no ejecución mantiene el caos vial y la exclusión de la periferia','Los operadores de transporte informal siguen operando sin regulación, con unidades inseguras'],
+    si_se_hubiera:'La ciudad tendría movilidad metropolitana digna y los trabajadores periféricos ahorrarían hasta 2 horas diarias de desplazamiento.',
+  },
+  p4_norte:{
+    name:'Desarrollo Inmobiliario Norte – Santa Lucía del Camino',
+    icono:'🏗️',
+    status:'parcial',
+    statusLabel:'En curso',
+    consiste:'Urbanización planificada en municipios conurbados del norte (Santa Lucía del Camino, San Agustín) con fraccionamientos residenciales, centros comerciales y equipamiento urbano para clase media.',
+    objetivo:'Absorber el crecimiento poblacional metropolitano con oferta habitacional formal que evite la expansión informal desordenada.',
+    beneficiarios:'Desarrolladores inmobiliarios privados, jóvenes profesionales de ingresos medios y empresas de retail.',
+    porQue:'Por la presión del mercado habitacional del centro que expulsa a la clase media y por la demanda de vivienda accesible en zonas bien comunicadas.',
+    quien:'Desarrolladores privados (URBI, ARA, GIG) + municipios conurbados + inversión comercial (plazas, supermercados).',
+    consecuencias_pos:['Provee vivienda formal a sectores medios en crecimiento','Genera infraestructura (calles, agua, drenaje) en zonas antes rurales'],
+    consecuencias_neg:['Presión sobre acuíferos y recursos hídricos sin planificación metropolitana integral','Sprawl urbano que aumenta dependencia del automóvil y costos de infraestructura pública'],
+    si_se_hubiera:'Ya está en curso. Sin regulación, el resultado es urbanización fragmentada que reproduce desigualdades en el largo plazo.',
+  },
+  p5_agencias:{
+    name:'Plan Parcial Agencias: Donají, San Luis Beltrán, Dolores',
+    icono:'🏘️',
+    status:'parcial',
+    statusLabel:'Aplicación limitada',
+    consiste:'Instrumento municipal de planeación urbana para ordenar el crecimiento de las agencias municipales periféricas más vulnerables: dotar de servicios básicos, regularizar la tenencia de la tierra y conectarlas con el centro.',
+    objetivo:'Reducir asentamientos informales sin servicios, garantizar agua potable, drenaje y calles pavimentadas para 80,000+ habitantes en rezago.',
+    beneficiarios:'Población de agencias periféricas con mayor índice de rezago social (CONAPO), principalmente familias de bajos ingresos y migrantes internos.',
+    porQue:'Por la explosión demográfica informal en la periferia y las exigencias de organizaciones comunitarias que llevan décadas sin servicios.',
+    quien:'Municipio de Oaxaca + H. Ayuntamiento + INFONAVIT + SEDATU.',
+    consecuencias_pos:['De aplicarse plenamente: 80,000 personas accederían a agua potable continua y calles pavimentadas','Reduciría el riesgo de desastres en asentamientos en zonas de inundación'],
+    consecuencias_neg:['Al no aplicarse, el crecimiento informal sigue sin control generando colonias sin servicios','La brecha entre el centro turístico y la periferia marginalizada se amplía cada año'],
+    si_se_hubiera:'La periferia sur-oriente tendría infraestructura básica garantizada y los procesos de exclusión social serían menores.',
+  },
+};
+
+// ── DATOS ESPACIO VIVIDO por zona ────────────────────────
+const VIVIDO_DATA = {
+  centro:{
+    titulo:'Centro Histórico — Experiencia cotidiana',
+    emoji:'🏛️',
+    experiencia:'negativa_mixta',
+    voces:[
+      {q:'"Antes era nuestro barrio. Ahora todo es para turistas. Ya no podemos pagar la renta aquí."', speaker:'Vecino desplazado de Jalatlaco, 58 años'},
+      {q:'"Oaxaca es increíble. La comida, los mercados, los museos... todo accesible y hermoso."', speaker:'Turista de Ciudad de México'},
+      {q:'"Ya no reconozco mi barrio. Pusieron un café de $80 donde estaba la tortillería."', speaker:'Residente del centro, 72 años'},
+    ],
+    indicadores:[
+      {label:'Seguridad percibida',val:72,color:'#52b788'},
+      {label:'Acceso a servicios',val:90,color:'#52b788'},
+      {label:'Asequibilidad de vida',val:25,color:'#e63946'},
+      {label:'Identidad comunitaria',val:30,color:'#e63946'},
+      {label:'Calidad de transporte',val:65,color:'#f9c74f'},
+    ],
+    desigualdades:[
+      'Rentas que se triplicaron entre 2020-2024 por el auge de Airbnb',
+      'Protesta histórica de febrero 2024: "Oaxaca no es mercancía"',
+      'Familias indígenas vendedoras retiradas del espacio público para "limpiar" la imagen turística',
+    ],
+    foto_desc:'Andador Macedonio Alcalá: hermoso para el turista, cada vez más caro para el residente.',
+    foto_emoji:'📸',
+  },
+  periferia:{
+    titulo:'Periferia Sur / Colonias Marginadas',
+    emoji:'🏚️',
+    experiencia:'negativa',
+    voces:[
+      {q:'"El agua llega dos veces por semana. Con eso lavamos, cocinamos y nos bañamos todos."', speaker:'Madre de familia, Col. Dolores'},
+      {q:'"Para llegar al hospital en el centro tardo casi dos horas en camión. Si es urgencia, Dios nos ayude."', speaker:'Adulto mayor, San Luis Beltrán'},
+      {q:'"La calle de mi casa no está pavimentada. Cuando llueve, el barro nos llega a las rodillas."', speaker:'Joven estudiante, San Agustín de las Juntas'},
+    ],
+    indicadores:[
+      {label:'Seguridad percibida',val:38,color:'#e63946'},
+      {label:'Acceso a servicios',val:22,color:'#e63946'},
+      {label:'Asequibilidad de vida',val:65,color:'#52b788'},
+      {label:'Acceso a agua',val:30,color:'#e63946'},
+      {label:'Calidad de transporte',val:20,color:'#e63946'},
+    ],
+    desigualdades:[
+      'Calles sin pavimentar en más del 60% de las manzanas',
+      'Suministro de agua cada 3-7 días (colonias como Jajatla: cada 40 días)',
+      'Sin hospital cercano: traslado de 45-90 min al centro',
+    ],
+    foto_desc:'Asentamientos informales sin servicios básicos frente al centro turístico de clase mundial.',
+    foto_emoji:'📸',
+  },
+  sanfelipe:{
+    titulo:'San Felipe del Agua — Zona alta',
+    emoji:'🏡',
+    experiencia:'positiva',
+    voces:[
+      {q:'"Aquí tenemos todo: escuelas privadas, parques, agua todo el día. Oaxaca funciona bien desde aquí."', speaker:'Residente de San Felipe del Agua, 45 años'},
+      {q:'"La colonia tiene vigilancia privada. Mis hijos juegan en la calle sin problema."', speaker:'Madre de familia, San Felipe'},
+    ],
+    indicadores:[
+      {label:'Seguridad percibida',val:92,color:'#52b788'},
+      {label:'Acceso a servicios',val:95,color:'#52b788'},
+      {label:'Calidad de vida',val:90,color:'#52b788'},
+      {label:'Conectividad vial',val:80,color:'#52b788'},
+      {label:'Áreas verdes',val:75,color:'#52b788'},
+    ],
+    desigualdades:[
+      'Contraste extremo con la periferia sur a solo 10 km',
+      'El costo del suelo es 20x mayor que en la periferia',
+      'Segregación socioespacial que hace invisible la pobreza',
+    ],
+    foto_desc:'San Felipe del Agua: la cara de la prosperidad oaxaqueña reservada para pocos.',
+    foto_emoji:'📸',
+  },
+  jalatlaco:{
+    titulo:'Barrio de Jalatlaco — Gentrificación',
+    emoji:'🏘️',
+    experiencia:'desplazamiento',
+    voces:[
+      {q:'"Subieron la renta tres veces en dos años. Tuve que irme a vivir con mi mamá en la periferia."', speaker:'Ex-vecina de Jalatlaco, 34 años'},
+      {q:'"Es el barrio más lindo de México. Vine a quedarme un mes y ya llevo un año aquí."', speaker:'Nómada digital extranjero'},
+      {q:'"Antes aquí vivían familias. Ahora son puros hoteles y Airbnbs. El barrio que conocí ya no existe."', speaker:'Cronista del barrio, 68 años'},
+    ],
+    indicadores:[
+      {label:'Turismo',val:95,color:'#f9c74f'},
+      {label:'Asequibilidad',val:15,color:'#e63946'},
+      {label:'Identidad local',val:20,color:'#e63946'},
+      {label:'Calidad urbana',val:85,color:'#52b788'},
+      {label:'Desplazamiento',val:88,color:'#e63946'},
+    ],
+    desigualdades:[
+      'Más del 60% de las viviendas son ahora Airbnb o hotel boutique',
+      'Renta promedio: 12,000–25,000 pesos/mes (inaccesible para oaxaqueños)',
+      'Protesta ciudadana 2024: "Jalatlaco no está en venta"',
+    ],
+    foto_desc:'Jalatlaco: patrimonio para el turismo, territorio vedado para sus propios habitantes.',
+    foto_emoji:'📸',
+  },
+  uabjo:{
+    titulo:'Zona Universitaria — Vida estudiantil',
+    emoji:'🎓',
+    experiencia:'mixta',
+    voces:[
+      {q:'"La universidad me da la oportunidad de salir adelante. Pero vengo de Miahuatlán y el cuarto me cuesta el 70% de lo que gano."', speaker:'Estudiante de Contaduría, UABJO'},
+      {q:'"La zona tiene vida cultural rica, pero la infraestructura de la universidad está muy deteriorada."', speaker:'Profesor universitario'},
+    ],
+    indicadores:[
+      {label:'Movilidad estudiantil',val:60,color:'#f9c74f'},
+      {label:'Acceso a educación',val:80,color:'#52b788'},
+      {label:'Asequibilidad vivienda',val:35,color:'#e63946'},
+      {label:'Vida cultural',val:75,color:'#52b788'},
+      {label:'Infraestructura',val:45,color:'#f9c74f'},
+    ],
+    desigualdades:[
+      'Estudiantes migrantes del estado pagan rentas impagables',
+      'Infraestructura universitaria deteriorada vs. campus privados bien equipados',
+      'Brecha entre formación académica y oferta laboral local',
+    ],
+    foto_desc:'Ciudad Universitaria: puerta de movilidad social para jóvenes oaxaqueños, pero con graves carencias.',
+    foto_emoji:'📸',
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════
+   ESTADO DE LA APP
+═══════════════════════════════════════════════════════════ */
+let map, currentSpace='concebido', activeLayer=null, markersLayer=null;
+let legendVisible=true, sidebarOpen=false;
+let zoneLayers=[], markersList=[];
+const LAYER_STATE={};
+
+/* ═══════════════════════════════════════════════════════════
+   INICIALIZAR MAPA
+═══════════════════════════════════════════════════════════ */
+function initMap(){
+  map = L.map('map',{
+    center:OAX_CENTER, zoom:13,
+    zoomControl:true,
+    attributionControl:true,
+  });
+
+  // Tile layer estilo claro tipo Google Maps
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+    attribution:'&copy; <a href="https://www.openstreetmap.org">OpenStreetMap</a> &copy; <a href="https://carto.com">CARTO</a>',
+    subdomains:'abcd', maxZoom:19,
+  }).addTo(map);
+
+  markersLayer = L.layerGroup().addTo(map);
+  switchSpace('concebido');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CAMBIAR ESPACIO (tabs)
+═══════════════════════════════════════════════════════════ */
+function switchSpace(space){
+  currentSpace = space;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`[data-space="${space}"]`).classList.add('active');
+  closeSidebar();
+  clearLayers();
+  if(space==='percibido') loadPercibido();
+  else if(space==='concebido') loadConcebido();
+  else loadVivido();
+  updateLegend();
+}
+
+function clearLayers(){
+  zoneLayers.forEach(l=>{ try{map.removeLayer(l)}catch(e){}});
+  zoneLayers=[];
+  markersLayer.clearLayers();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ESPACIO PERCIBIDO
+═══════════════════════════════════════════════════════════ */
+function loadPercibido(){
+  ZONES.percibido.forEach(zone=>{
+    const poly = L.polygon(zone.coords,{
+      color:zone.color, fillColor:zone.color,
+      fillOpacity:zone.opacity, weight:2, opacity:.7,
+    });
+    poly.on('click',()=>showPercibidoSidebar(zone));
+    poly.on('mouseover',function(){this.setStyle({fillOpacity:zone.opacity+.15,weight:3})});
+    poly.on('mouseout',function(){this.setStyle({fillOpacity:zone.opacity,weight:2})});
+    poly.bindTooltip(`<b>${zone.emoji} ${zone.name}</b>`,{sticky:true,className:'zone-label'});
+    poly.addTo(markersLayer);
+    zoneLayers.push(poly);
+  });
+
+  // Marcadores del espacio percibido
+  MARKERS.forEach(m=>{
+    const icon = L.divIcon({
+      html:`<div style="width:32px;height:32px;border-radius:50%;background:white;border:2px solid ${getCatColor(m.cat)};display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer">${m.emoji}</div>`,
+      className:'',iconSize:[32,32],iconAnchor:[16,16],
+    });
+    const marker = L.marker([m.lat,m.lng],{icon});
+    marker.on('click',()=>showMarkerSidebar(m));
+    marker.bindTooltip(`<b>${m.name}</b>`,{className:'zone-label',offset:[0,-16]});
+    marker.addTo(markersLayer);
+    markersList.push(marker);
+  });
+}
+
+function getCatColor(cat){
+  const colors={hotel:'#e63946',hospital:'#e63946',universidad:'#4361ee',primaria:'#4361ee',
+    museo:'#9b5de5',mercado:'#f8961e',monumento:'#f9c74f',parque:'#52b788'};
+  return colors[cat]||'#adb5bd';
+}
+
+function showPercibidoSidebar(zone){
+  openSidebar(zone.name, `Espacio Percibido · ${typeLabel(zone.type)}`);
+  const vivido = VIVIDO_DATA[zone.id];
+  document.getElementById('sb-body').innerHTML=`
+    <span class="zone-emoji">${zone.emoji}</span>
+    <div class="s-section">
+      <h3>Realidad espacial de la zona</h3>
+      <p>${zone.realidad}</p>
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>¿Esta zona siempre fue así?</h3>
+      <p>${zone.organizacion_original
+        ? 'Sí. Esta zona fue planeada con esta función desde su creación y ha mantenido su rol a lo largo del tiempo.'
+        : 'No. Su configuración actual es producto de decisiones políticas, económicas y sociales recientes que transformaron su uso original.'
+      }</p>
+    </div>
+    <div class="s-section">
+      <h3>¿Quiénes organizaron esta zona?</h3>
+      <p>${zone.organizadores}</p>
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>Consecuencias de esta organización</h3>
+      <div class="consequence-grid">
+        ${zone.pros.map(p=>`<div class="con-card pos"><strong>✓ Positivo</strong>${p}</div>`).join('')}
+        ${zone.cons.map(c=>`<div class="con-card neg"><strong>✗ Negativo</strong>${c}</div>`).join('')}
+      </div>
+    </div>
+    ${vivido ? `
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>Cómo vive la gente aquí</h3>
+      ${vivido.voces.slice(0,2).map(v=>`
+        <div class="voice-card">
+          <p class="quote">${v.q}</p>
+          <span class="speaker">— ${v.speaker}</span>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  `;
+}
+
+function showMarkerSidebar(m){
+  openSidebar(m.name, m.cat.charAt(0).toUpperCase()+m.cat.slice(1));
+  document.getElementById('sb-body').innerHTML=`
+    <div style="text-align:center;font-size:48px;margin-bottom:14px">${m.emoji}</div>
+    <span class="s-badge ${getBadgeClass(m.cat)}">${m.cat.toUpperCase()}</span>
+    <div class="s-section">
+      <h3>Descripción</h3>
+      <p>${m.desc}</p>
+    </div>
+    <div class="s-section">
+      <h3>Información</h3>
+      <p>📍 ${m.dir}</p>
+      <p>🕐 ${m.hours}</p>
+      <p>📍 ${m.lat.toFixed(4)}, ${m.lng.toFixed(4)}</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
+      ${m.tags.map(t=>`<span class="meta-tag">${t}</span>`).join('')}
+    </div>
+    <button class="btn-primary" onclick="openGmaps(${m.lat},${m.lng})">🗺️ Cómo llegar</button>
+  `;
+}
+
+function openGmaps(lat,lng){
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,'_blank');
+}
+
+function getBadgeClass(cat){
+  const m={hotel:'amber',hospital:'red',universidad:'blue',primaria:'blue',museo:'purple',mercado:'amber',monumento:'green',parque:'green'};
+  return m[cat]||'blue';
+}
+
+function typeLabel(t){
+  const labels={residencial:'Residencial',turistica:'Turística',comercial:'Comercial',cultural:'Cultural',
+    salud:'Salud',educacion:'Educación',gobierno:'Gubernamental',industrial:'Industrial',
+    marginada:'Marginada',recreativa:'Recreativa',corporativa:'Corporativa'};
+  return labels[t]||t;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ESPACIO CONCEBIDO
+═══════════════════════════════════════════════════════════ */
+function loadConcebido(){
+  const proyColors={
+    proyecto_turismo:'#e63946',
+    proyecto_verde:'#52b788',
+    proyecto_transporte:'#4361ee',
+    proyecto_inmobiliario:'#9b5de5',
+    proyecto_social:'#f4a261',
+  };
+
+  ZONES.concebido.forEach(zone=>{
+    const dash = zone.type==='proyecto_transporte' ? '10,6' : '6,4';
+    const poly = L.polygon(zone.coords,{
+      color:proyColors[zone.type]||zone.color,
+      fillColor:proyColors[zone.type]||zone.color,
+      fillOpacity:.22, weight:2.5, opacity:.85,
+      dashArray:dash,
+    });
+    const p = PROYECTOS[zone.id];
+    poly.on('click',()=>{if(p)showProyectoSidebar(p)});
+    poly.on('mouseover',function(){this.setStyle({fillOpacity:.4,weight:3})});
+    poly.on('mouseout',function(){this.setStyle({fillOpacity:.22,weight:2.5})});
+    poly.bindTooltip(`<b>${zone.emoji} ${zone.name}</b><br><small>Clic para ver detalle</small>`,{sticky:true,className:'zone-label'});
+    poly.addTo(markersLayer);
+    zoneLayers.push(poly);
+
+    // label del proyecto
+    const center = getPolyCenter(zone.coords);
+    const label = L.divIcon({
+      html:`<div style="background:white;border:1.5px solid ${proyColors[zone.type]};border-radius:8px;padding:4px 8px;font-size:10px;font-weight:700;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap;cursor:pointer">${zone.emoji} ${zone.name.replace('P1: ','').replace('P2: ','').replace('P3: ','').replace('P4: ','').replace('P5: ','')}</div>`,
+      className:'',iconAnchor:[60,14],
+    });
+    const lm = L.marker(center,{icon:label});
+    lm.on('click',()=>{if(p)showProyectoSidebar(p)});
+    lm.addTo(markersLayer);
+    zoneLayers.push(lm);
+  });
+}
+
+function getPolyCenter(coords){
+  const lat = coords.reduce((s,c)=>s+c[0],0)/coords.length;
+  const lng = coords.reduce((s,c)=>s+c[1],0)/coords.length;
+  return [lat,lng];
+}
+
+function showProyectoSidebar(p){
+  openSidebar(p.name, 'Espacio Concebido · Proyecto Urbano');
+  const statusClass = p.status==='realizado'?'realizado':p.status==='parcial'?'parcial':'no-realizado';
+  document.getElementById('sb-body').innerHTML=`
+    <div style="text-align:center;font-size:44px;margin-bottom:10px">${p.icono}</div>
+    <div class="status-pill ${statusClass}">${p.statusLabel}</div>
+    <div class="project-step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h4>¿En qué consiste?</h4>
+        <p>${p.consiste}</p>
+      </div>
+    </div>
+    <div class="project-step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h4>¿Qué objetivo tenía?</h4>
+        <p>${p.objetivo}</p>
+      </div>
+    </div>
+    <div class="project-step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h4>¿A quién beneficiaba?</h4>
+        <p>${p.beneficiarios}</p>
+      </div>
+    </div>
+    <div class="project-step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h4>¿Por qué se propuso?</h4>
+        <p>${p.porQue}</p>
+      </div>
+    </div>
+    <div class="project-step">
+      <div class="step-num">5</div>
+      <div class="step-content">
+        <h4>¿Quién lo ideó?</h4>
+        <p>${p.quien}</p>
+      </div>
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>Consecuencias</h3>
+      <div class="consequence-grid">
+        ${p.consecuencias_pos.map(c=>`<div class="con-card pos"><strong>✓ Positivo</strong>${c}</div>`).join('')}
+        ${p.consecuencias_neg.map(c=>`<div class="con-card neg"><strong>✗ Negativo</strong>${c}</div>`).join('')}
+      </div>
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>${p.status==='no-realizado'?'¿Qué habría pasado?':'¿Qué pasó al realizarse?'}</h3>
+      <p>${p.si_se_hubiera}</p>
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>¿Quién ideó la ciudad de Oaxaca?</h3>
+      <p>El centro histórico fue diseñado por el poder colonial español (s. XVI) como sede del dominio político y religioso. En el s. XX y XXI, el gobierno estatal en alianza con el sector turístico y empresarial moldeó la ciudad como destino patrimonial, priorizando la atracción de inversión sobre las necesidades periféricas. Los proyectos que se ejecutan son aquellos con mayor rentabilidad turística; los de beneficio social quedan inconclusos.</p>
+    </div>
+  `;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ESPACIO VIVIDO
+═══════════════════════════════════════════════════════════ */
+function loadVivido(){
+  const emojiExp={positiva:'😊',negativa:'😞',negativa_mixta:'😐',desplazamiento:'😰',mixta:'😐'};
+  const colorExp={positiva:'#52b788',negativa:'#e63946',negativa_mixta:'#f9c74f',desplazamiento:'#9b5de5',mixta:'#f8961e'};
+
+  // Usar zonas del percibido como base visual con colores de experiencia
+  ZONES.percibido.forEach(zone=>{
+    const v = VIVIDO_DATA[zone.id];
+    const color = v ? colorExp[v.experiencia] : '#adb5bd';
+    const poly = L.polygon(zone.coords,{
+      color, fillColor:color, fillOpacity:.35, weight:2, opacity:.7,
+    });
+    poly.on('click',()=>{
+      if(v) showVividoSidebar(v);
+      else showPercibidoSidebar(zone);
+    });
+    poly.on('mouseover',function(){this.setStyle({fillOpacity:.55,weight:3})});
+    poly.on('mouseout',function(){this.setStyle({fillOpacity:.35,weight:2})});
+    const label = v ? `<b>${emojiExp[v.experiencia]} ${zone.name}</b>` : `<b>${zone.name}</b>`;
+    poly.bindTooltip(label,{sticky:true,className:'zone-label'});
+    poly.addTo(markersLayer);
+    zoneLayers.push(poly);
+  });
+
+  // Marcadores de voces (puntos de experiencia)
+  Object.entries(VIVIDO_DATA).forEach(([key,v])=>{
+    const zone = ZONES.percibido.find(z=>z.id===key);
+    if(!zone) return;
+    const center = getPolyCenter(zone.coords);
+    const icon = L.divIcon({
+      html:`<div style="width:36px;height:36px;border-radius:50%;background:white;border:2.5px solid ${colorExp[v.experiencia]};display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer">${emojiExp[v.experiencia]}</div>`,
+      className:'',iconSize:[36,36],iconAnchor:[18,18],
+    });
+    const m = L.marker(center,{icon});
+    m.on('click',()=>showVividoSidebar(v));
+    m.bindTooltip(`<b>${v.titulo}</b>`,{className:'zone-label'});
+    m.addTo(markersLayer);
+    zoneLayers.push(m);
+  });
+}
+
+function showVividoSidebar(v){
+  openSidebar(v.titulo,'Espacio Vivido · Experiencia cotidiana');
+  const expLabels={positiva:'Experiencia positiva',negativa:'Experiencia negativa',
+    negativa_mixta:'Experiencia mixta-negativa',desplazamiento:'Desplazamiento',mixta:'Experiencia mixta'};
+  const expColors={positiva:'green',negativa:'red',negativa_mixta:'amber',desplazamiento:'purple',mixta:'amber'};
+  document.getElementById('sb-body').innerHTML=`
+    <span class="zone-emoji">${v.emoji}</span>
+    <span class="s-badge ${expColors[v.experiencia]}">${expLabels[v.experiencia]}</span>
+    <div class="s-section">
+      <h3>Voces de la comunidad</h3>
+      ${v.voces.map(vo=>`
+        <div class="voice-card">
+          <p class="quote">${vo.q}</p>
+          <span class="speaker">— ${vo.speaker}</span>
+        </div>
+      `).join('')}
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>Indicadores urbanos</h3>
+      ${v.indicadores.map(ind=>`
+        <div class="indicator-row">
+          <span class="label">${ind.label}</span>
+          <div class="indicator-bar"><div class="indicator-fill" style="width:${ind.val}%;background:${ind.color}"></div></div>
+          <span class="indicator-val">${ind.val}%</span>
+        </div>
+      `).join('')}
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>Desigualdades y problemáticas</h3>
+      <ul>${v.desigualdades.map(d=>`<li>${d}</li>`).join('')}</ul>
+    </div>
+    <hr class="s-divider"/>
+    <div class="s-section">
+      <h3>${v.foto_emoji} Evidencia visual</h3>
+      <div style="background:#f0ede6;border-radius:10px;padding:20px;text-align:center;margin-bottom:8px">
+        <div style="font-size:42px;margin-bottom:8px">${v.emoji}</div>
+        <p style="font-size:12px;color:#666;font-style:italic">${v.foto_desc}</p>
+      </div>
+      <p style="font-size:11px;color:#999;text-align:center">Para complementar con fotos reales, busca en Google Images: "${v.titulo.split('—')[0].trim()} Oaxaca"</p>
+    </div>
+  `;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   LEYENDA
+═══════════════════════════════════════════════════════════ */
+const LEGENDS = {
+  percibido:[
+    {color:'#f9c74f',label:'Zona turística'},
+    {color:'#a8d5ba',label:'Zona residencial'},
+    {color:'#f8961e',label:'Zona comercial'},
+    {color:'#9b5de5',label:'Zona cultural'},
+    {color:'#e63946',label:'Zona de salud'},
+    {color:'#4361ee',label:'Zona educativa'},
+    {color:'#3a86ff',label:'Zona gubernamental'},
+    {color:'#adb5bd',label:'Zona industrial'},
+    {color:'#bc6c25',label:'Zona marginada'},
+    {color:'#52b788',label:'Zona recreativa'},
+    {color:'#457b9d',label:'Zona corporativa'},
+  ],
+  concebido:[
+    {color:'#e63946',label:'P1: Corredor turístico'},
+    {color:'#52b788',label:'P2: Parque lineal'},
+    {color:'#4361ee',label:'P3: BRT Transporte'},
+    {color:'#9b5de5',label:'P4: Desarrollo norte'},
+    {color:'#f4a261',label:'P5: Plan parcial agencias'},
+  ],
+  vivido:[
+    {color:'#52b788',label:'Experiencia positiva'},
+    {color:'#f9c74f',label:'Experiencia mixta'},
+    {color:'#e63946',label:'Experiencia negativa'},
+    {color:'#9b5de5',label:'Desplazamiento'},
+    {color:'#f8961e',label:'Mixta-negativa'},
+  ],
+};
+
+function updateLegend(){
+  const items = LEGENDS[currentSpace]||[];
+  document.getElementById('legend-items').innerHTML = items.map(i=>`
+    <div class="leg-item">
+      <div class="leg-sq" style="background:${i.color};opacity:.7"></div>
+      <span>${i.label}</span>
+    </div>
+  `).join('');
+}
+
+function toggleLegend(){
+  legendVisible=!legendVisible;
+  document.getElementById('legend-panel').style.display=legendVisible?'block':'none';
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════════════ */
+function openSidebar(title, subtitle){
+  document.getElementById('sb-title').textContent=title;
+  document.getElementById('sb-subtitle').textContent=subtitle||'';
+  document.getElementById('sb-body').innerHTML='';
+  document.getElementById('sidebar').classList.remove('hidden');
+  document.getElementById('map-controls').classList.remove('no-sidebar');
+  document.getElementById('info-hint').style.opacity='0';
+  sidebarOpen=true;
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.add('hidden');
+  document.getElementById('map-controls').classList.add('no-sidebar');
+  document.getElementById('info-hint').style.opacity='1';
+  sidebarOpen=false;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BÚSQUEDA
+═══════════════════════════════════════════════════════════ */
+document.getElementById('search-input').addEventListener('input',function(){
+  const q=this.value.toLowerCase().trim();
+  if(!q){return;}
+  const found = MARKERS.find(m=>m.name.toLowerCase().includes(q)||m.cat.toLowerCase().includes(q));
+  if(found){
+    map.flyTo([found.lat,found.lng],15,{duration:1.2});
+    showMarkerSidebar(found);
+  }
+});
+
+/* ═══════════════════════════════════════════════════════════
+   UTILIDADES
+═══════════════════════════════════════════════════════════ */
+function centerMap(){
+  map.flyTo(OAX_CENTER,13,{duration:1.2});
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INICIO
+═══════════════════════════════════════════════════════════ */
+window.addEventListener('load', initMap);
+</script>
+</body>
+</html>

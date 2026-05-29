@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa Social Interactivo · Oaxaca de Juárez</title>
+
+<!-- Leaflet.js -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- MarkerCluster -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<style>
+/* =========================================================
+   VARIABLES Y RESET
+   ========================================================= */
+:root {
+  --bg: #f5f3ef;
+  --surface: #ffffff;
+  --surface2: #f9f8f6;
+  --border: #e8e4dd;
+  --border2: #d4cec5;
+  --text: #1a1814;
+  --text2: #5a5650;
+  --text3: #9a9490;
+  --accent: #c84b2f;
+  --accent2: #e8724a;
+  --green: #3a7d44;
+  --blue: #2563a8;
+  --purple: #7c3aed;
+  --amber: #d97706;
+  --teal: #0f766e;
+  --rose: #be185d;
+  --shadow: 0 2px 8px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.14);
+  --shadow-xl: 0 20px 60px rgba(0,0,0,0.18);
+  --radius: 12px;
+  --radius-lg: 20px;
+  --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --sidebar-w: 360px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* =========================================================
+   TOPBAR
+   ========================================================= */
+#topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 1000;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.brand-icon {
+  width: 34px; height: 34px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 16px;
+}
+.brand-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 17px; font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+}
+.brand-sub {
+  font-size: 10px; font-weight: 400;
+  color: var(--text3); letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.divider { width: 1px; height: 28px; background: var(--border); flex-shrink: 0; }
+
+/* Search */
+#search-wrap {
+  flex: 1; max-width: 380px;
+  position: relative;
+}
+#search-input {
+  width: 100%; padding: 8px 16px 8px 38px;
+  border: 1.5px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface2);
+  font-family: inherit; font-size: 13px; color: var(--text);
+  outline: none; transition: var(--transition);
+}
+#search-input:focus { border-color: var(--accent); background: #fff; }
+#search-wrap .fa-search {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--text3); font-size: 13px;
+}
+#search-results {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  max-height: 260px; overflow-y: auto; z-index: 9999;
+  display: none;
+}
+.search-item {
+  padding: 10px 14px; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  font-size: 13px; transition: background 0.15s;
+}
+.search-item:hover { background: var(--surface2); }
+.search-item-icon { width: 28px; height: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; }
+
+/* Space tabs */
+.space-tabs {
+  display: flex; gap: 4px; margin-left: auto; flex-shrink: 0;
+}
+.space-tab {
+  padding: 6px 14px; border-radius: 20px; border: 1.5px solid var(--border);
+  background: transparent; font-family: inherit; font-size: 12px; font-weight: 500;
+  color: var(--text2); cursor: pointer; transition: var(--transition); white-space: nowrap;
+}
+.space-tab:hover { background: var(--surface2); border-color: var(--border2); }
+.space-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.space-tab[data-space="percibido"].active { background: var(--blue); border-color: var(--blue); }
+.space-tab[data-space="vivido"].active { background: var(--green); border-color: var(--green); }
+
+/* Hamburger */
+#menu-btn {
+  width: 36px; height: 36px; border: none; background: var(--surface2);
+  border-radius: 8px; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 5px; flex-shrink: 0;
+}
+.menu-line { width: 18px; height: 2px; background: var(--text2); border-radius: 2px; transition: var(--transition); }
+
+/* =========================================================
+   LAYOUT PRINCIPAL
+   ========================================================= */
+#app {
+  flex: 1; display: flex; overflow: hidden; position: relative;
+}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+#sidebar {
+  width: var(--sidebar-w); flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden; z-index: 500;
+  transition: transform var(--transition), width var(--transition);
+}
+#sidebar.collapsed {
+  transform: translateX(calc(-1 * var(--sidebar-w)));
+  position: absolute; left: 0; top: 0; bottom: 0;
+  box-shadow: var(--shadow-xl);
+}
+
+.sidebar-header {
+  padding: 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.sidebar-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.sidebar-close {
+  width: 28px; height: 28px; border: none; background: var(--surface2);
+  border-radius: 6px; cursor: pointer; color: var(--text2);
+  display: flex; align-items: center; justify-content: center; font-size: 13px;
+}
+
+/* Layer controls */
+.sidebar-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.sidebar-section-title {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--text3); margin-bottom: 10px;
+}
+
+.layer-toggle {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border-radius: 8px; cursor: pointer; transition: background 0.15s;
+  margin-bottom: 4px;
+}
+.layer-toggle:hover { background: var(--surface2); }
+.layer-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.layer-name { font-size: 13px; color: var(--text); flex: 1; }
+.toggle-switch {
+  width: 34px; height: 18px; background: var(--border2); border-radius: 10px;
+  position: relative; transition: background 0.2s; flex-shrink: 0;
+}
+.toggle-switch.on { background: var(--accent); }
+.toggle-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 14px; height: 14px; border-radius: 50%; background: #fff;
+  transition: transform 0.2s;
+}
+.toggle-switch.on::after { transform: translateX(16px); }
+
+/* Filter chips */
+.filter-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.filter-chip {
+  padding: 5px 11px; border-radius: 16px; border: 1.5px solid var(--border);
+  background: transparent; font-family: inherit; font-size: 12px; color: var(--text2);
+  cursor: pointer; transition: var(--transition);
+}
+.filter-chip:hover { border-color: var(--border2); }
+.filter-chip.active { border-color: var(--accent); background: #fef2ee; color: var(--accent); }
+
+/* Stats panel */
+.stat-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.stat-card {
+  background: var(--surface2); border-radius: var(--radius);
+  padding: 12px; text-align: center;
+}
+.stat-num { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+.stat-label { font-size: 10px; color: var(--text3); margin-top: 3px; }
+
+/* Sidebar scroll area */
+.sidebar-scroll {
+  flex: 1; overflow-y: auto; padding: 4px 0;
+}
+.sidebar-scroll::-webkit-scrollbar { width: 4px; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* =========================================================
+   MAP CONTAINER
+   ========================================================= */
+#map-wrap { flex: 1; position: relative; overflow: hidden; }
+#map { width: 100%; height: 100%; }
+
+/* =========================================================
+   SPACE INDICATOR BADGE
+   ========================================================= */
+#space-badge {
+  position: absolute; top: 14px; left: 14px; z-index: 800;
+  background: var(--surface); border-radius: var(--radius);
+  padding: 10px 16px; box-shadow: var(--shadow-lg);
+  border-left: 4px solid var(--accent);
+  pointer-events: none; transition: var(--transition);
+}
+#space-badge.percibido { border-color: var(--blue); }
+#space-badge.vivido { border-color: var(--green); }
+.badge-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); font-weight: 600; }
+.badge-title { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 700; color: var(--text); margin-top: 1px; }
+.badge-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+/* =========================================================
+   LEGEND
+   ========================================================= */
+#legend {
+  position: absolute; bottom: 28px; left: 14px; z-index: 800;
+  background: var(--surface); border-radius: var(--radius);
+  padding: 12px 14px; box-shadow: var(--shadow-lg);
+  min-width: 160px;
+}
+#legend-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin-bottom: 8px; }
+.legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; color: var(--text2); }
+.legend-color { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+
+/* =========================================================
+   MAP CONTROLS
+   ========================================================= */
+.map-ctrl-group {
+  position: absolute; right: 14px; top: 14px; z-index: 800;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.map-ctrl-btn {
+  width: 36px; height: 36px; background: var(--surface); border: none;
+  border-radius: 8px; box-shadow: var(--shadow); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text2); font-size: 14px; transition: var(--transition);
+}
+.map-ctrl-btn:hover { background: var(--surface2); color: var(--text); box-shadow: var(--shadow-lg); }
+
+/* =========================================================
+   INFO PANEL (popup/modal)
+   ========================================================= */
+#info-panel {
+  position: absolute; right: 14px; bottom: 14px; z-index: 900;
+  width: 340px; background: var(--surface); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl); overflow: hidden;
+  transform: translateY(20px) scale(0.97);
+  opacity: 0; pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  max-height: 70vh;
+  display: flex; flex-direction: column;
+}
+#info-panel.visible {
+  transform: translateY(0) scale(1);
+  opacity: 1; pointer-events: all;
+}
+.panel-header {
+  padding: 16px 16px 14px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+  flex-shrink: 0; position: relative;
+}
+.panel-header.blue { background: linear-gradient(135deg, var(--blue) 0%, #3b82f6 100%); }
+.panel-header.green { background: linear-gradient(135deg, var(--green) 0%, #4ade80 100%); }
+.panel-header.purple { background: linear-gradient(135deg, var(--purple) 0%, #a78bfa 100%); }
+.panel-header.amber { background: linear-gradient(135deg, var(--amber) 0%, #fbbf24 100%); }
+.panel-header.teal { background: linear-gradient(135deg, var(--teal) 0%, #2dd4bf 100%); }
+.panel-close {
+  position: absolute; top: 10px; right: 10px;
+  width: 26px; height: 26px; border-radius: 50%;
+  border: none; background: rgba(255,255,255,0.25);
+  color: #fff; cursor: pointer; font-size: 12px;
+  display: flex; align-items: center; justify-content: center; transition: background 0.2s;
+}
+.panel-close:hover { background: rgba(255,255,255,0.4); }
+.panel-cat {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  background: rgba(255,255,255,0.25); color: #fff; font-size: 10px;
+  font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px;
+}
+.panel-title { font-family: 'Playfair Display', serif; font-size: 19px; font-weight: 700; color: #fff; line-height: 1.2; }
+.panel-sub { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 4px; }
+.panel-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+.panel-body::-webkit-scrollbar { width: 3px; }
+.panel-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.info-row {
+  display: flex; gap: 10px; margin-bottom: 12px;
+}
+.info-icon {
+  width: 32px; height: 32px; border-radius: 8px; background: var(--surface2);
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+  flex-shrink: 0; margin-top: 1px;
+}
+.info-content .info-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3); margin-bottom: 2px; }
+.info-content .info-val { font-size: 13px; color: var(--text); line-height: 1.45; }
+
+.qa-block {
+  background: var(--surface2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px;
+  border-left: 3px solid var(--accent);
+}
+.qa-block.blue { border-color: var(--blue); }
+.qa-block.green { border-color: var(--green); }
+.qa-q { font-size: 11px; font-weight: 600; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.qa-a { font-size: 13px; color: var(--text); line-height: 1.5; }
+
+.tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tag { padding: 3px 9px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+.tag.pos { background: #dcfce7; color: #166534; }
+.tag.neg { background: #fee2e2; color: #991b1b; }
+.tag.neu { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+
+.indicator-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+}
+.indicator {
+  background: var(--surface2); border-radius: var(--radius); padding: 10px;
+  text-align: center;
+}
+.ind-val { font-size: 20px; font-weight: 700; }
+.ind-label { font-size: 10px; color: var(--text3); margin-top: 2px; }
+.ind-bar {
+  height: 4px; border-radius: 2px; background: var(--border); margin-top: 6px; overflow: hidden;
+}
+.ind-fill { height: 100%; border-radius: 2px; transition: width 0.8s ease; }
+
+.btn-row { display: flex; gap: 8px; margin-top: 14px; }
+.panel-btn {
+  flex: 1; padding: 9px 14px; border-radius: 8px; border: none;
+  font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: var(--transition);
+}
+.panel-btn.primary { background: var(--accent); color: #fff; }
+.panel-btn.primary:hover { background: var(--accent2); }
+.panel-btn.secondary { background: var(--surface2); color: var(--text2); }
+.panel-btn.secondary:hover { background: var(--border); }
+
+/* Media gallery */
+.media-gallery {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;
+}
+.media-thumb {
+  aspect-ratio: 4/3; border-radius: 8px; overflow: hidden;
+  background: var(--surface2); display: flex; align-items: center; justify-content: center;
+  font-size: 28px; cursor: pointer; transition: transform 0.2s;
+  position: relative;
+}
+.media-thumb:hover { transform: scale(1.03); }
+.media-overlay {
+  position: absolute; inset: 0; background: rgba(0,0,0,0.35);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 22px; opacity: 0; transition: opacity 0.2s;
+}
+.media-thumb:hover .media-overlay { opacity: 1; }
+
+/* Timeline */
+.timeline { position: relative; padding-left: 20px; }
+.timeline::before {
+  content: ''; position: absolute; left: 6px; top: 0; bottom: 0;
+  width: 2px; background: var(--border);
+}
+.timeline-item { position: relative; margin-bottom: 14px; }
+.timeline-dot {
+  position: absolute; left: -17px; top: 4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent); border: 2px solid #fff;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.timeline-year { font-size: 10px; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+.timeline-text { font-size: 12px; color: var(--text2); line-height: 1.4; }
+
+/* =========================================================
+   TOOLTIP (hover)
+   ========================================================= */
+.custom-tooltip {
+  background: var(--text) !important; color: #fff !important;
+  border: none !important; border-radius: 6px !important;
+  font-family: 'DM Sans', sans-serif !important; font-size: 12px !important;
+  padding: 5px 10px !important; box-shadow: var(--shadow-lg) !important;
+}
+
+/* =========================================================
+   OVERLAY / SHADE
+   ========================================================= */
+#overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+  z-index: 1500; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+}
+#overlay.visible { opacity: 1; pointer-events: all; }
+
+/* =========================================================
+   DETAIL MODAL (fullscreen info)
+   ========================================================= */
+#detail-modal {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; opacity: 0; transition: opacity 0.3s;
+}
+#detail-modal.visible { opacity: 1; pointer-events: all; }
+.modal-box {
+  background: var(--surface); border-radius: var(--radius-lg);
+  width: min(680px, 96vw); max-height: 90vh;
+  overflow-y: auto; box-shadow: var(--shadow-xl);
+  transform: scale(0.95); transition: transform 0.3s;
+}
+#detail-modal.visible .modal-box { transform: scale(1); }
+.modal-box::-webkit-scrollbar { width: 4px; }
+.modal-box::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+.modal-hero {
+  width: 100%; height: 180px; object-fit: cover;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 60px;
+}
+.modal-content { padding: 24px; }
+
+/* =========================================================
+   LOADING
+   ========================================================= */
+#loading {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 9999; transition: opacity 0.5s;
+}
+.loader-icon { font-size: 48px; margin-bottom: 16px; animation: spin 1.5s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text {
+  font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--text);
+}
+.loader-sub { font-size: 13px; color: var(--text3); margin-top: 6px; }
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+@media (max-width: 768px) {
+  :root { --sidebar-w: 300px; }
+  #sidebar { position: absolute; left: 0; top: 0; bottom: 0; transform: translateX(-300px); box-shadow: var(--shadow-xl); }
+  #sidebar.open { transform: translateX(0); }
+  #info-panel { width: calc(100vw - 28px); right: 14px; left: 14px; }
+  .space-tabs { display: none; }
+  .brand-sub { display: none; }
+  .stat-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  #topbar { padding: 0 10px; gap: 8px; }
+  #search-wrap { display: none; }
+}
+
+/* =========================================================
+   LEAFLET OVERRIDES
+   ========================================================= */
+.leaflet-control-zoom {
+  border: none !important; box-shadow: var(--shadow-lg) !important;
+}
+.leaflet-control-zoom a {
+  border-radius: 8px !important; border: none !important;
+  background: var(--surface) !important; color: var(--text2) !important;
+  font-size: 14px !important; margin-bottom: 4px !important;
+  transition: var(--transition) !important;
+}
+.leaflet-control-zoom a:hover {
+  background: var(--surface2) !important; color: var(--text) !important;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+
+/* Pulse animation for markers */
+@keyframes pulse-ring {
+  0% { transform: scale(0.7); opacity: 0.8; }
+  80%, 100% { transform: scale(1.4); opacity: 0; }
+}
+.pulse-marker {
+  width: 14px; height: 14px; border-radius: 50%;
+  position: relative; display: flex; align-items: center; justify-content: center;
+}
+.pulse-marker::after {
+  content: ''; position: absolute; inset: -4px;
+  border-radius: 50%; border: 2px solid currentColor;
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+
+/* Space-specific map tints (CSS filter on tiles) */
+.leaflet-tile { transition: filter 0.5s; }
+.tint-concebido .leaflet-tile { filter: sepia(0.15) saturate(0.85); }
+.tint-percibido .leaflet-tile { filter: hue-rotate(5deg) saturate(0.9); }
+.tint-vivido .leaflet-tile { filter: saturate(1.1) brightness(1.02); }
+
+/* Chip toggle active accent by space */
+.space-concebido .filter-chip.active { border-color: var(--accent); background: #fef2ee; color: var(--accent); }
+.space-percibido .filter-chip.active { border-color: var(--blue); background: #eff6ff; color: var(--blue); }
+.space-vivido .filter-chip.active { border-color: var(--green); background: #f0fdf4; color: var(--green); }
+
+/* =========================================================
+   MINI CHART BARS
+   ========================================================= */
+.mini-chart { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin-top: 8px; }
+.mini-bar {
+  flex: 1; border-radius: 3px 3px 0 0; transition: height 0.7s ease;
+  cursor: pointer; min-height: 4px;
+}
+.mini-bar:hover { opacity: 0.8; }
+.mini-labels {
+  display: flex; gap: 3px; margin-top: 3px;
+}
+.mini-label { flex: 1; font-size: 9px; color: var(--text3); text-align: center; }
+</style>
+</head>
+
+<body>
+
+<!-- LOADING SCREEN -->
+<div id="loading">
+  <div class="loader-icon">🗺️</div>
+  <div class="loader-text">Oaxaca de Juárez</div>
+  <div class="loader-sub">Cargando Mapa Social Interactivo…</div>
+</div>
+
+<!-- OVERLAY -->
+<div id="overlay"></div>
+
+<!-- DETAIL MODAL -->
+<div id="detail-modal">
+  <div class="modal-box">
+    <div id="modal-hero" class="modal-hero"></div>
+    <div class="modal-content" id="modal-content"></div>
+  </div>
+</div>
+
+<!-- ======== TOPBAR ======== -->
+<div id="topbar">
+  <button id="menu-btn" onclick="toggleSidebar()">
+    <div class="menu-line"></div>
+    <div class="menu-line"></div>
+    <div class="menu-line"></div>
+  </button>
+
+  <a class="brand" href="#">
+    <div class="brand-icon"><i class="fa fa-map-marked-alt"></i></div>
+    <div>
+      <div class="brand-name">Oaxaca Social</div>
+      <div class="brand-sub">Mapa Interactivo · Oaxaca de Juárez</div>
+    </div>
+  </a>
+
+  <div class="divider"></div>
+
+  <div id="search-wrap">
+    <i class="fa fa-search"></i>
+    <input type="text" id="search-input" placeholder="Buscar colonias, lugares, zonas…" oninput="handleSearch(this.value)">
+    <div id="search-results"></div>
+  </div>
+
+  <div class="space-tabs">
+    <button class="space-tab active" data-space="concebido" onclick="switchSpace('concebido')">
+      🏛 Espacio Concebido
+    </button>
+    <button class="space-tab" data-space="percibido" onclick="switchSpace('percibido')">
+      🌐 Espacio Percibido
+    </button>
+    <button class="space-tab" data-space="vivido" onclick="switchSpace('vivido')">
+      🏘 Espacio Vivido
+    </button>
+  </div>
+</div>
+
+<!-- ======== APP ======== -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title" id="sidebar-title">Capas del Espacio Concebido</span>
+      <button class="sidebar-close" onclick="toggleSidebar()"><i class="fa fa-times"></i></button>
+    </div>
+
+    <div class="sidebar-scroll">
+
+      <!-- STATS -->
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Datos Urbanos</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-num">300K+</div>
+            <div class="stat-label">Habitantes</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">529</div>
+            <div class="stat-label">km² Área</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">16</div>
+            <div class="stat-label">Municipios</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">2006</div>
+            <div class="stat-label">Fundación</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTER CHIPS -->
+      <div class="sidebar-section" id="filter-section">
+        <div class="sidebar-section-title">Filtrar Categorías</div>
+        <div class="filter-chips" id="filter-chips"></div>
+      </div>
+
+      <!-- LAYERS -->
+      <div class="sidebar-section" id="layers-section">
+        <div class="sidebar-section-title">Capas Activas</div>
+        <div id="layer-controls"></div>
+      </div>
+
+      <!-- LEFEBVRE INFO -->
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Conceptos Teóricos</div>
+        <div style="font-size:12px; color:var(--text2); line-height:1.55;">
+          <p style="margin-bottom:8px;">Henri Lefebvre propuso que el espacio social se produce a través de tres dimensiones interrelacionadas:</p>
+          <div style="padding:8px 10px; background:var(--surface2); border-radius:8px; margin-bottom:6px; border-left:3px solid var(--accent);">
+            <strong style="color:var(--text); font-size:12px;">Espacio Concebido</strong>
+            <p style="margin-top:3px;">El espacio de los planificadores, arquitectos y tecnócratas. Representaciones abstractas.</p>
+          </div>
+          <div style="padding:8px 10px; background:var(--surface2); border-radius:8px; margin-bottom:6px; border-left:3px solid var(--blue);">
+            <strong style="color:var(--text); font-size:12px;">Espacio Percibido</strong>
+            <p style="margin-top:3px;">La práctica espacial cotidiana: cómo se usa y organiza el espacio en la realidad.</p>
+          </div>
+          <div style="padding:8px 10px; background:var(--surface2); border-radius:8px; border-left:3px solid var(--green);">
+            <strong style="color:var(--text); font-size:12px;">Espacio Vivido</strong>
+            <p style="margin-top:3px;">El espacio de los habitantes: experiencias, símbolos, imaginarios y vida cotidiana.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MINI CHART -->
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Distribución Urbana</div>
+        <div class="mini-chart" id="mini-chart"></div>
+        <div class="mini-labels" id="mini-labels"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <!-- SPACE BADGE -->
+    <div id="space-badge">
+      <div class="badge-label">Modo Activo</div>
+      <div class="badge-title" id="badge-title">Espacio Concebido</div>
+      <div class="badge-sub" id="badge-sub">Proyectos y planeación urbana</div>
+    </div>
+
+    <!-- MAP CONTROLS -->
+    <div class="map-ctrl-group">
+      <button class="map-ctrl-btn" onclick="map.setView(CENTER_OAX, 14)" title="Centrar en Oaxaca">
+        <i class="fa fa-crosshairs"></i>
+      </button>
+      <button class="map-ctrl-btn" onclick="toggleLegend()" title="Leyenda">
+        <i class="fa fa-layer-group"></i>
+      </button>
+    </div>
+
+    <!-- LEGEND -->
+    <div id="legend">
+      <div id="legend-title">Leyenda</div>
+      <div id="legend-items"></div>
+    </div>
+
+    <!-- INFO PANEL -->
+    <div id="info-panel">
+      <div class="panel-header" id="panel-header">
+        <button class="panel-close" onclick="closePanel()"><i class="fa fa-times"></i></button>
+        <div class="panel-cat" id="panel-cat">Categoría</div>
+        <div class="panel-title" id="panel-title">Título</div>
+        <div class="panel-sub" id="panel-sub">Subtítulo</div>
+      </div>
+      <div class="panel-body" id="panel-body"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- =========================================================
+     JAVASCRIPT
+     ========================================================= -->
+<script>
+
+/* =========================================================
+   CONSTANTES Y CONFIG
+   ========================================================= */
+const CENTER_OAX = [17.0669, -96.7203];
+const ZOOM_DEFAULT = 14;
+let currentSpace = 'concebido';
+let map, layerGroups = {}, activeLayers = {};
+let clusterGroup;
+
+/* =========================================================
+   DATOS: ESPACIOS DE LEFEBVRE
+   ========================================================= */
+
+// ── ESPACIO CONCEBIDO: Proyectos urbanos planeados ──────────
+const PROYECTOS_CONCEBIDOS = [
+  {
+    id: 'pc1',
+    nombre: 'Plan Maestro Centro Histórico',
+    coord: [17.0676, -96.7227],
+    icono: '🏛️',
+    color: '#c84b2f',
+    tipo: 'Patrimonio y restauración',
+    objetivo: 'Preservar y revitalizar el Centro Histórico de Oaxaca declarado Patrimonio de la Humanidad por la UNESCO en 1987.',
+    beneficiarios: 'Residentes del centro, turistas, comerciantes y artesanos locales.',
+    promotor: 'INAH, Gobierno del Estado de Oaxaca y UNESCO',
+    descripcion: 'Proyecto de restauración arquitectónica de más de 300 edificios históricos incluyendo la ex-Capilla de la Compañía, el Palacio de Gobierno y conventos coloniales. El plan incluye pavimentación de calles, iluminación patrimonial y señalética turística.',
+    realizado: true,
+    consecuencias: 'Incremento del turismo internacional en 340%, gentrificación progresiva de colonias como Jalatlaco, pérdida de residentes originales.',
+    hipotetico: 'Sin el plan, el Centro Histórico habría continuado su deterioro estructural y posiblemente perdido la declaratoria UNESCO.',
+    anio: '1990-2020',
+    estado: 'En curso',
+    timeline: [
+      { año: '1987', texto: 'Declaratoria UNESCO Patrimonio Mundial' },
+      { año: '1994', texto: 'Inicio del plan maestro de restauración' },
+      { año: '2006', texto: 'Restauración del Teatro Macedonia Alcalá' },
+      { año: '2015', texto: 'Plan de movilidad peatonal en el centro' },
+      { año: '2020', texto: 'Nuevas normas de uso de suelo patrimonial' }
+    ],
+    impacto: { turismo: 85, social: 60, economico: 78, ambiental: 55 }
+  },
+  {
+    id: 'pc2',
+    nombre: 'Corredor Turístico Macedonio Alcalá',
+    coord: [17.0682, -96.7202],
+    icono: '🚶',
+    color: '#7c3aed',
+    tipo: 'Movilidad y turismo',
+    objetivo: 'Peatonalizar la principal calle turística de Oaxaca para fomentar el comercio, turismo y vida cultural.',
+    beneficiarios: 'Turistas, artesanos, restauranteros y peatones.',
+    promotor: 'Ayuntamiento de Oaxaca de Juárez, FONATUR',
+    descripcion: 'Transformación de la calle Macedonio Alcalá en corredor peatonal de 600 metros con cafeterías, galerías de arte, artesanías y acceso a monumentos. Es el corazón del turismo cultural oaxaqueño.',
+    realizado: true,
+    consecuencias: 'La zona se convirtió en el corredor turístico más importante del estado. Desplazó actividades cotidianas de residentes pero dinamizó la economía local.',
+    hipotetico: 'Sin la peatonalización, la calle habría sido invadida por el caos vehicular, destruyendo la experiencia cultural del centro.',
+    anio: '2001-2005',
+    estado: 'Completado',
+    timeline: [
+      { año: '2000', texto: 'Estudio de factibilidad peatonal' },
+      { año: '2002', texto: 'Inicio de obras de pavimentación' },
+      { año: '2005', texto: 'Inauguración del corredor peatonal' },
+      { año: '2010', texto: 'Ampliación del horario de restricción vehicular' }
+    ],
+    impacto: { turismo: 95, social: 55, economico: 88, ambiental: 70 }
+  },
+  {
+    id: 'pc3',
+    nombre: 'Plan de Desarrollo Urbano 2030',
+    coord: [17.0645, -96.7240],
+    icono: '📐',
+    color: '#0f766e',
+    tipo: 'Planeación territorial',
+    objetivo: 'Ordenar el crecimiento urbano de Oaxaca hacia el año 2030 mediante zonificación, vialidades y servicios.',
+    beneficiarios: 'Toda la población metropolitana de Oaxaca de Juárez.',
+    promotor: 'SEDESOL, Gobierno del Estado, Ayuntamiento',
+    descripcion: 'Documento rector que establece zonas de crecimiento permitido, densidades habitacionales, reservas ecológicas, nodos de equipamiento urbano y vialidades primarias. Incluye el nuevo Periférico de Oaxaca y expansión de colonias como Reforma y El Rosario.',
+    realizado: false,
+    consecuencias: 'El plan fue parcialmente implementado. El crecimiento informal superó las proyecciones, generando asentamientos irregulares en las laderas del cerro del Fortín.',
+    hipotetico: 'Con plena implementación, Oaxaca tendría una ciudad más ordenada, con menos invasiones y mejores servicios en la periferia.',
+    anio: '2010-2030',
+    estado: 'Parcial',
+    timeline: [
+      { año: '2010', texto: 'Formulación del Plan Estatal de Desarrollo' },
+      { año: '2014', texto: 'Aprobación por Cabildo Municipal' },
+      { año: '2018', texto: 'Revisión parcial por cambio de administración' },
+      { año: '2022', texto: 'Actualización de zonificación urbana' }
+    ],
+    impacto: { turismo: 30, social: 75, economico: 65, ambiental: 60 }
+  },
+  {
+    id: 'pc4',
+    nombre: 'Proyecto Parque El Pochote',
+    coord: [17.0712, -96.7268],
+    icono: '🌳',
+    color: '#3a7d44',
+    tipo: 'Espacio público y ecología',
+    objetivo: 'Crear un corredor verde en la ciudad que sirva como pulmón urbano y espacio de recreación comunitaria.',
+    beneficiarios: 'Habitantes de las colonias Norte y el Centro de Oaxaca.',
+    promotor: 'Ayuntamiento de Oaxaca, Organizaciones ciudadanas',
+    descripcion: 'Parque ecológico con tianguis artesanal orgánico los fines de semana. Alberga grupos de teatro callejero, danza, y funciona como espacio de encuentro para comunidades indígenas que habitan en la ciudad.',
+    realizado: true,
+    consecuencias: 'Se convirtió en un referente de espacio público participativo. Modelo replicado en otros municipios.',
+    hipotetico: 'Sin el parque, el espacio habría sido ocupado por comercio informal o estacionamientos.',
+    anio: '2005-2008',
+    estado: 'Completado',
+    timeline: [
+      { año: '2003', texto: 'Propuesta ciudadana de recuperación del espacio' },
+      { año: '2006', texto: 'Inicio de adecuaciones físicas' },
+      { año: '2008', texto: 'Inauguración del Tianguis Orgánico El Pochote' }
+    ],
+    impacto: { turismo: 50, social: 90, economico: 55, ambiental: 88 }
+  },
+  {
+    id: 'pc5',
+    nombre: 'Ampliación Periférico Oaxaca Norte',
+    coord: [17.0780, -96.7150],
+    icono: '🛣️',
+    color: '#d97706',
+    tipo: 'Infraestructura vial',
+    objetivo: 'Descongestionar el tráfico del centro histórico mediante un circuito vial perimetral que conecte las colonias periféricas.',
+    beneficiarios: 'Automovilistas, transporte público y comunidades periféricas.',
+    promotor: 'SCT, Gobierno del Estado de Oaxaca',
+    descripcion: 'Ampliación a cuatro carriles del Periférico Adolfo López Mateos en el sector norte de la ciudad. Incluye entronques viales con las carreteras a México y al Istmo.',
+    realizado: true,
+    consecuencias: 'Redujo el tráfico en el centro en un 35%. Impulsó el crecimiento urbano desordenado en la periferia norte.',
+    hipotetico: 'Sin el periférico, el centro de Oaxaca habría colapsado en términos de movilidad vehicular.',
+    anio: '2008-2014',
+    estado: 'Completado',
+    timeline: [
+      { año: '2007', texto: 'Estudio de impacto vial' },
+      { año: '2009', texto: 'Inicio de construcción' },
+      { año: '2012', texto: 'Apertura parcial del circuito' },
+      { año: '2014', texto: 'Conclusión total del periférico norte' }
+    ],
+    impacto: { turismo: 40, social: 65, economico: 72, ambiental: 35 }
+  }
+];
+
+// ── ESPACIO PERCIBIDO: Zonas urbanas ────────────────────────
+const ZONAS_PERCIBIDAS = [
+  {
+    id: 'zp1',
+    nombre: 'Centro Histórico',
+    coords: [[17.071,  -96.727], [17.071, -96.714], [17.062, -96.714], [17.062, -96.727]],
+    color: '#c84b2f',
+    fillOpacity: 0.18,
+    tipo: 'Zona Histórico-Turística',
+    icono: '🏛️',
+    descripcion: 'Corazón colonial de Oaxaca. Declarado Patrimonio de la Humanidad. Concentra museos, restaurantes, hoteles boutique y sitios arqueológicos.',
+    organizacion: 'Planeado desde la época colonial (s. XVI) con traza española en cuadrícula. Reforzado por planes UNESCO y INAH.',
+    organizador: 'Virreyes, INAH, Ayuntamiento',
+    realidad: 'Alta densidad de turismo, comercio artesanal y cultura viva. Alta presión inmobiliaria.',
+    pros: ['Patrimonio mundial', 'Alto turismo', 'Infraestructura histórica', 'Vida cultural'],
+    contras: ['Gentrificación', 'Desplazamiento de residentes', 'Costos altos', 'Tráfico'],
+    indicadores: { comercio: 92, turismo: 98, habitabilidad: 55, seguridad: 72 }
+  },
+  {
+    id: 'zp2',
+    nombre: 'Jalatlaco',
+    coords: [[17.068, -96.714], [17.068, -96.708], [17.063, -96.708], [17.063, -96.714]],
+    color: '#f59e0b',
+    fillOpacity: 0.18,
+    tipo: 'Zona Residencial Bohemia',
+    icono: '🏡',
+    descripcion: 'Barrio colonial con calles empedradas, casas de colores y ambiente artístico. Uno de los barrios más fotografiados de México.',
+    organizacion: 'Barrio indígena que se urbanizó durante el periodo colonial. Conserva su trama irregular original.',
+    organizador: 'Comunidades zapotecas, arquitectura colonial adaptada',
+    realidad: 'Fuerte presión turística y gentrificación. Los residentes originales han sido desplazados por turistas y nómadas digitales.',
+    pros: ['Alta plusvalía', 'Turismo artístico', 'Identidad cultural', 'Patrimonio barrial'],
+    contras: ['Gentrificación severa', 'Pérdida de identidad', 'Especulación inmobiliaria'],
+    indicadores: { comercio: 65, turismo: 89, habitabilidad: 60, seguridad: 78 }
+  },
+  {
+    id: 'zp3',
+    nombre: 'Colonia Reforma',
+    coords: [[17.080, -96.730], [17.080, -96.718], [17.072, -96.718], [17.072, -96.730]],
+    color: '#3b82f6',
+    fillOpacity: 0.15,
+    tipo: 'Zona Residencial Media',
+    icono: '🏘️',
+    descripcion: 'Colonia consolidada con mezcla de uso habitacional y servicios. Alberga hospitales privados, colegios y comercios de barrio.',
+    organizacion: 'Desarrollada en los años 60-80 con fraccionamiento privado. Servicios completos.',
+    organizador: 'Fraccionadoras privadas, Gobierno Municipal',
+    realidad: 'Clase media consolidada. Buenos servicios pero problemas de tráfico y falta de áreas verdes.',
+    pros: ['Servicios completos', 'Buena conectividad', 'Equipamiento educativo', 'Seguridad media-alta'],
+    contras: ['Alta dependencia del automóvil', 'Pocas áreas verdes', 'Tráfico intenso'],
+    indicadores: { comercio: 70, turismo: 20, habitabilidad: 75, seguridad: 76 }
+  },
+  {
+    id: 'zp4',
+    nombre: 'Colonia Volcanes / Periferia Norte',
+    coords: [[17.090, -96.735], [17.090, -96.720], [17.081, -96.720], [17.081, -96.735]],
+    color: '#ef4444',
+    fillOpacity: 0.18,
+    tipo: 'Zona Marginada Periférica',
+    icono: '⚠️',
+    descripcion: 'Colonias en la periferia norte con alta marginación, servicios deficientes y problemática social compleja. Crecimiento informal acelerado.',
+    organizacion: 'Asentamientos informales surgidos por migración rural. Sin planeación sistemática.',
+    organizador: 'Migración espontánea, Líderes comunitarios',
+    realidad: 'Carencia de agua potable continua, calles sin pavimentar, transporte deficiente, inseguridad.',
+    pros: ['Vivienda accesible', 'Comunidad solidaria', 'Organización vecinal'],
+    contras: ['Falta de servicios básicos', 'Inseguridad', 'Acceso limitado a educación', 'Desempleo'],
+    indicadores: { comercio: 25, turismo: 5, habitabilidad: 35, seguridad: 40 }
+  },
+  {
+    id: 'zp5',
+    nombre: 'Zona Industrial / Cinco Señores',
+    coords: [[17.058, -96.730], [17.058, -96.718], [17.050, -96.718], [17.050, -96.730]],
+    color: '#6b7280',
+    fillOpacity: 0.15,
+    tipo: 'Zona Industrial y Comercial',
+    icono: '🏭',
+    descripcion: 'Corredor de comercio formal, bodegas, talleres y servicios. Concentra el abasto comercial de la ciudad.',
+    organizacion: 'Designada como zona industrial-comercial desde los años 70 por el Plan Director Urbano.',
+    organizador: 'Gobierno Estatal, SEDESOL',
+    realidad: 'Alta actividad durante el día. Escasa habitabilidad. Problemas de contaminación.',
+    pros: ['Fuente de empleo', 'Comercio mayorista', 'Conectividad logística'],
+    contras: ['Contaminación', 'Inseguridad nocturna', 'Tráfico pesado', 'Deterioro urbano'],
+    indicadores: { comercio: 88, turismo: 10, habitabilidad: 30, seguridad: 48 }
+  },
+  {
+    id: 'zp6',
+    nombre: 'Zona Universitaria UABJO',
+    coords: [[17.075, -96.710], [17.075, -96.703], [17.068, -96.703], [17.068, -96.710]],
+    color: '#8b5cf6',
+    fillOpacity: 0.15,
+    tipo: 'Zona Cultural-Educativa',
+    icono: '🎓',
+    descripcion: 'Área de influencia de la Universidad Autónoma Benito Juárez de Oaxaca. Concentra cafeterías, librerías, activismo social y vida estudiantil.',
+    organizacion: 'Entorno desarrollado orgánicamente alrededor de la UABJO. Influenciado por la cultura estudiantil.',
+    organizador: 'UABJO, movimientos estudiantiles',
+    realidad: 'Espacio de activismo político y cultural. Zona de mucha vida nocturna y encuentro social.',
+    pros: ['Vida cultural intensa', 'Activismo social', 'Servicios para jóvenes', 'Innovación'],
+    contras: ['Conflictos gremiales', 'Inseguridad nocturna', 'Infraestructura deteriorada'],
+    indicadores: { comercio: 55, turismo: 45, habitabilidad: 62, seguridad: 58 }
+  }
+];
+
+// ── ESPACIO VIVIDO: Experiencias cotidianas ──────────────────
+const VIVENCIAS = [
+  {
+    id: 'ev1',
+    nombre: 'Mercado Benito Juárez',
+    coord: [17.0668, -96.7200],
+    icono: '🛒',
+    color: '#d97706',
+    tipo: 'Mercado Tradicional',
+    experiencia: 'El corazón gastronómico de Oaxaca. Aquí se vive la cultura zapoteca a través de los sabores, olores y colores de los mercados tradicionales.',
+    cotidianidad: 'Miles de oaxaqueños visitan el mercado cada mañana. Las tlayudas, tasajo y mezcal son parte de la identidad colectiva.',
+    seguridad: 72,
+    movilidad: 55,
+    servicios: 85,
+    problemas: ['Tráfico peatonal excesivo', 'Falta de refrigeración', 'Competencia con supermercados'],
+    logros: ['Preservación gastronómica', 'Identidad cultural', 'Empleo para más de 500 familias'],
+    emojis: ['🌶️', '🍫', '🧀', '🫕', '🍹', '🎭'],
+    media: [
+      { tipo: 'foto', emoji: '🛒', label: 'Vista del mercado' },
+      { tipo: 'foto', emoji: '🌶️', label: 'Chiles oaxaqueños' },
+      { tipo: 'foto', emoji: '🧀', label: 'Quesillo fresco' },
+      { tipo: 'foto', emoji: '🫕', label: 'Mole negro' }
+    ],
+    horario: '7:00 – 20:00 hrs',
+    transporte: 'Colectivos línea 1, 2, 3 y taxis'
+  },
+  {
+    id: 'ev2',
+    nombre: 'Zócalo de Oaxaca',
+    coord: [17.0671, -96.7225],
+    icono: '⛪',
+    color: '#c84b2f',
+    tipo: 'Espacio Público Central',
+    experiencia: 'El zócalo es el espacio más democrático de Oaxaca: turistas, vendedores ambulantes, manifestantes, enamorados y abuelos conviven en el mismo lugar.',
+    cotidianidad: 'Cada domingo la Banda del Estado toca música tradicional. Los movimientos sociales de 2006 se originaron aquí. Es el termómetro político y social de la ciudad.',
+    seguridad: 80,
+    movilidad: 60,
+    servicios: 90,
+    problemas: ['Sobre-comercialización turística', 'Presencia de vendedores ambulantes conflictiva', 'Vandalismo esporádico'],
+    logros: ['Espacio de encuentro ciudadano', 'Vida cultural permanente', 'Referente de identidad oaxaqueña'],
+    emojis: ['⛪', '🎺', '☕', '👨‍👩‍👧', '🗣️'],
+    media: [
+      { tipo: 'foto', emoji: '⛪', label: 'Catedral de Oaxaca' },
+      { tipo: 'foto', emoji: '☕', label: 'Portales del Zócalo' },
+      { tipo: 'foto', emoji: '🎺', label: 'Banda del Estado' },
+      { tipo: 'foto', emoji: '🌺', label: 'Guelaguetza en el Zócalo' }
+    ],
+    horario: '24 horas (actividad principal 8:00 – 22:00)',
+    transporte: 'Todos los colectivos pasan por el centro'
+  },
+  {
+    id: 'ev3',
+    nombre: 'Cerro del Fortín',
+    coord: [17.0740, -96.7289],
+    icono: '⛰️',
+    color: '#3a7d44',
+    tipo: 'Espacio Natural y Cultural',
+    experiencia: 'Lugar de encuentro de comunidades oaxaqueñas, mirador natural y sede del Estadio de béisbol. Cada julio alberga la Guelaguetza, la fiesta más importante de Oaxaca.',
+    cotidianidad: 'Los oaxaqueños suben cada mañana a caminar y hacer ejercicio. Las familias pasan los domingos en el mirador viendo el paisaje del Valle Central.',
+    seguridad: 65,
+    movilidad: 45,
+    servicios: 55,
+    problemas: ['Acceso deficiente sin auto', 'Asentamientos irregulares en las laderas', 'Contaminación por basura'],
+    logros: ['Patrimonio natural', 'Sede de la Guelaguetza', 'Pulmón verde de la ciudad'],
+    emojis: ['⛰️', '🌿', '🎭', '🎡', '🌅'],
+    media: [
+      { tipo: 'foto', emoji: '⛰️', label: 'Vista del Valle Central' },
+      { tipo: 'foto', emoji: '🎭', label: 'Guelaguetza' },
+      { tipo: 'foto', emoji: '🌅', label: 'Amanecer en Oaxaca' },
+      { tipo: 'foto', emoji: '🌿', label: 'Sendero ecológico' }
+    ],
+    horario: 'Acceso libre todo el año',
+    transporte: 'Taxi o auto particular. Sin servicio colectivo'
+  },
+  {
+    id: 'ev4',
+    nombre: 'Zona Residencial Periferia Sur',
+    coord: [17.0540, -96.7180],
+    icono: '🏘️',
+    color: '#ef4444',
+    tipo: 'Zona de Desigualdad Urbana',
+    experiencia: 'Colonias como San Martín Mexicapam y Santa Rosa Panzacola concentran familias de bajos ingresos con escaso acceso a servicios. La desigualdad se palpa en las calles sin pavimentar y la falta de alumbrado.',
+    cotidianidad: 'Las mujeres deben caminar hasta 2 km para llegar a la escuela o al hospital más cercano. El transporte público es escaso y caro. El empleo informal domina.',
+    seguridad: 42,
+    movilidad: 35,
+    servicios: 38,
+    problemas: ['Sin agua potable continua', 'Calles sin pavimentar', 'Inseguridad', 'Pobreza energética', 'Desempleo'],
+    logros: ['Fuerte organización comunitaria', 'Redes de apoyo solidario'],
+    emojis: ['🏚️', '💧', '⚡', '🚌', '📚'],
+    media: [
+      { tipo: 'foto', emoji: '🏚️', label: 'Vivienda popular' },
+      { tipo: 'foto', emoji: '💧', label: 'Problema de agua' },
+      { tipo: 'foto', emoji: '📚', label: 'Escuela comunitaria' },
+      { tipo: 'foto', emoji: '🚌', label: 'Transporte deficiente' }
+    ],
+    horario: 'N/A',
+    transporte: 'Colectivos esporádicos, línea 7 y 8'
+  },
+  {
+    id: 'ev5',
+    nombre: 'Santo Tomás Xochimilco',
+    coord: [17.0730, -96.7140],
+    icono: '🌺',
+    color: '#8b5cf6',
+    tipo: 'Barrio Indígena Urbano',
+    experiencia: 'Barrio que mantiene vivas las tradiciones zapotecas en el contexto urbano. Mayordomías, fiestas patronales y vida comunitaria indígena conviven con la modernización.',
+    cotidianidad: 'Los vecinos organizan faenas colectivas, celebran fiestas religiosas de forma comunitaria. El tequio (trabajo colectivo) sigue siendo una práctica viva.',
+    seguridad: 68,
+    movilidad: 58,
+    servicios: 62,
+    problemas: ['Presión inmobiliaria', 'Pérdida de tradiciones jóvenes', 'Infraestructura envejecida'],
+    logros: ['Preservación de lengua zapoteca', 'Sistema de usos y costumbres', 'Identidad étnica fuerte'],
+    emojis: ['🌺', '🎊', '👘', '🪘', '🌽'],
+    media: [
+      { tipo: 'foto', emoji: '🌺', label: 'Fiesta patronal' },
+      { tipo: 'foto', emoji: '🪘', label: 'Danza zapoteca' },
+      { tipo: 'foto', emoji: '🌽', label: 'Mercado comunitario' },
+      { tipo: 'foto', emoji: '🎊', label: 'Mayordomía' }
+    ],
+    horario: 'N/A',
+    transporte: 'Colectivos línea 4'
+  }
+];
+
+// ── LUGARES GENERALES ────────────────────────────────────────
+const LUGARES = [
+  // Museos
+  { id: 'l1', nombre: 'Museo de las Culturas de Oaxaca', coord: [17.0684, -96.7238], cat: 'museo', icono: '🏺', addr: 'Ex-Convento de Santo Domingo de Guzmán', desc: 'El más importante museo del estado. Alberga la Tumba 7 de Monte Albán y joyas mixtecas de oro.' },
+  { id: 'l2', nombre: 'Museo de Arte Contemporáneo', coord: [17.0678, -96.7220], cat: 'museo', icono: '🎨', addr: 'Macedonio Alcalá 202', desc: 'Arte contemporáneo mexicano e internacional con énfasis en artistas oaxaqueños.' },
+  { id: 'l3', nombre: 'Museo Textil de Oaxaca', coord: [17.0660, -96.7215], cat: 'museo', icono: '🧵', addr: 'Hidalgo 917', desc: 'Dedicado a preservar y difundir los textiles indígenas del estado de Oaxaca.' },
+  // Iglesias
+  { id: 'l4', nombre: 'Templo de Santo Domingo', coord: [17.0693, -96.7233], cat: 'iglesia', icono: '⛪', addr: 'Macedonio Alcalá s/n', desc: 'Joya del barroco novohispano. Su interior dorado es uno de los más espectaculares de México.' },
+  { id: 'l5', nombre: 'Catedral de Oaxaca', coord: [17.0669, -96.7227], cat: 'iglesia', icono: '⛪', addr: 'Plaza de la Constitución s/n', desc: 'Catedral metropolitana iniciada en 1535. Estilo barroco con influencias neoclásicas.' },
+  { id: 'l6', nombre: 'Basílica de la Soledad', coord: [17.0650, -96.7256], cat: 'iglesia', icono: '⛪', addr: 'Independencia 107', desc: 'Sede de la patrona de Oaxaca. Construcción barroca del siglo XVII.' },
+  // Restaurantes
+  { id: 'l7', nombre: 'Casa Oaxaca Restaurante', coord: [17.0688, -96.7218], cat: 'restaurante', icono: '🍽️', addr: 'García Vigil 407', desc: 'Alta cocina oaxaqueña de chef Alejandro Ruiz. Premiado internacionalmente.' },
+  { id: 'l8', nombre: 'Los Danzantes', coord: [17.0678, -96.7205], cat: 'restaurante', icono: '🍽️', addr: 'Macedonio Alcalá 403', desc: 'Restaurante de autor con tradición mezcalera. Vista al Callejón de los Danzantes.' },
+  { id: 'l9', nombre: 'Mercado 20 de Noviembre', coord: [17.0661, -96.7207], cat: 'mercado', icono: '🛒', addr: '20 de Noviembre s/n', desc: 'El mejor mercado gastronómico de Oaxaca. Tlayudas, tasajo, memelas y mole al momento.' },
+  // Hoteles
+  { id: 'l10', nombre: 'Hotel Quinta Real Oaxaca', coord: [17.0700, -96.7245], cat: 'hotel', icono: '🏨', addr: '5 de Mayo 300', desc: 'Hotel boutique instalado en el Ex-Convento de Santa Catalina de Siena. S. XVI restaurado.' },
+  { id: 'l11', nombre: 'Casa Sierra Azul', coord: [17.0676, -96.7210], cat: 'hotel', icono: '🏨', addr: 'Avenida Hidalgo 1002', desc: 'Hotel colonial de lujo en el centro histórico. Galería de arte local y spa.' },
+  // Universidades
+  { id: 'l12', nombre: 'UABJO Campus Central', coord: [17.0720, -96.7190], cat: 'universidad', icono: '🎓', addr: 'Ciudad Universitaria s/n', desc: 'Universidad Autónoma Benito Juárez de Oaxaca. Fundada en 1827. La más antigua del estado.' },
+  { id: 'l13', nombre: 'Instituto Tecnológico de Oaxaca', coord: [17.0640, -96.7280], cat: 'universidad', icono: '🎓', addr: 'Ing. Víctor Bravo Ahuja s/n', desc: 'Instituto tecnológico con más de 8,000 estudiantes en ingeniería y tecnología.' },
+  // Hospitales
+  { id: 'l14', nombre: 'Hospital Civil de Oaxaca', coord: [17.0735, -96.7260], cat: 'hospital', icono: '🏥', addr: 'Porfirio Díaz s/n', desc: 'Principal hospital público de la ciudad. Atiende a más de 200,000 oaxaqueños al año.' },
+  { id: 'l15', nombre: 'IMSS UMF 44', coord: [17.0660, -96.7280], cat: 'hospital', icono: '🏥', addr: 'Periférico Norte s/n', desc: 'Unidad médica familiar del IMSS con atención primaria y especialidades.' },
+  // Parques
+  { id: 'l16', nombre: 'Parque El Llano', coord: [17.0695, -96.7153], cat: 'parque', icono: '🌳', addr: 'García Vigil / Reforma', desc: 'Principal parque urbano de Oaxaca. Fuente, áreas verdes y quiosco para eventos culturales.' },
+  { id: 'l17', nombre: 'Jardín Etnobotánico', coord: [17.0690, -96.7241], cat: 'parque', icono: '🌿', addr: 'Reforma s/n, Centro', desc: 'Jardín de plantas nativas oaxaqueñas dentro del Ex-Convento de Santo Domingo. Único en México.' },
+  // Monumentos
+  { id: 'l18', nombre: 'Monte Albán', coord: [17.0432, -96.7666], cat: 'monumento', icono: '🏔️', addr: 'Carretera Monte Albán', desc: 'Zona arqueológica zapoteca. Capital del Valle de Oaxaca por más de 1,000 años. UNESCO.' },
+  { id: 'l19', nombre: 'Monumento Benito Juárez', coord: [17.0674, -96.7224], cat: 'monumento', icono: '🗿', addr: 'Zócalo, Centro', desc: 'Monumento al Benemérito de las Américas, nativo de Guelatao, Oaxaca.' },
+  // Transporte
+  { id: 'l20', nombre: 'Terminal de Autobuses ADO', coord: [17.0570, -96.7302], cat: 'transporte', icono: '🚌', addr: 'Calzada Niños Héroes de Chapultepec', desc: 'Principal terminal de autobuses. Conexiones a CDMX, Puebla, Veracruz y toda la república.' }
+];
+
+/* =========================================================
+   CATEGORÍAS Y CONFIGURACIÓN
+   ========================================================= */
+const CATEGORIAS = {
+  museo:       { label: 'Museos',      color: '#8b5cf6', icon: '🏺' },
+  iglesia:     { label: 'Iglesias',    color: '#d97706', icon: '⛪' },
+  restaurante: { label: 'Restaurantes',color: '#ef4444', icon: '🍽️' },
+  mercado:     { label: 'Mercados',    color: '#f59e0b', icon: '🛒' },
+  hotel:       { label: 'Hoteles',     color: '#0ea5e9', icon: '🏨' },
+  universidad: { label: 'Universidades',color:'#7c3aed', icon: '🎓' },
+  hospital:    { label: 'Hospitales',  color: '#10b981', icon: '🏥' },
+  parque:      { label: 'Parques',     color: '#3a7d44', icon: '🌳' },
+  monumento:   { label: 'Monumentos',  color: '#c84b2f', icon: '🗿' },
+  transporte:  { label: 'Transporte',  color: '#6b7280', icon: '🚌' }
+};
+
+const SPACE_CONFIG = {
+  concebido: {
+    badge: 'Espacio Concebido',
+    sub: 'Proyectos y planeación urbana',
+    tileClass: 'tint-concebido',
+    accentColor: '#c84b2f'
+  },
+  percibido: {
+    badge: 'Espacio Percibido',
+    sub: 'Zonas urbanas y organización territorial',
+    tileClass: 'tint-percibido',
+    accentColor: '#2563a8'
+  },
+  vivido: {
+    badge: 'Espacio Vivido',
+    sub: 'Experiencia cotidiana y vida urbana',
+    tileClass: 'tint-vivido',
+    accentColor: '#3a7d44'
+  }
+};
+
+/* =========================================================
+   INIT
+   ========================================================= */
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loading').style.opacity = '0';
+    setTimeout(() => document.getElementById('loading').style.display = 'none', 500);
+    initMap();
+    initSidebar();
+    buildMiniChart();
+  }, 1200);
+});
+
+/* =========================================================
+   LEAFLET MAP
+   ========================================================= */
+function initMap() {
+  map = L.map('map', {
+    center: CENTER_OAX,
+    zoom: ZOOM_DEFAULT,
+    zoomControl: true,
+    zoomAnimation: true,
+    attributionControl: false
+  });
+
+  // Tile layer estilo claro (OpenStreetMap Carto)
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19, attribution: '© CartoDB'
+  }).addTo(map);
+
+  L.control.attribution({ position: 'bottomright', prefix: '<a href="https://www.openstreetmap.org">OSM</a> © CartoDB' }).addTo(map);
+
+  // Polígono límite de Oaxaca de Juárez (aproximado)
+  const oaxBoundary = [
+    [17.098, -96.752], [17.100, -96.728], [17.098, -96.705],
+    [17.088, -96.692], [17.072, -96.688], [17.055, -96.692],
+    [17.042, -96.710], [17.038, -96.735], [17.048, -96.752],
+    [17.062, -96.762], [17.080, -96.762], [17.098, -96.752]
+  ];
+  L.polygon(oaxBoundary, {
+    color: '#c84b2f', weight: 2, opacity: 0.6,
+    fillColor: '#c84b2f', fillOpacity: 0.04,
+    dashArray: '6,4'
+  }).addTo(map).bindTooltip('Oaxaca de Juárez', { permanent: false, className: 'custom-tooltip' });
+
+  // Cargar espacio concebido por defecto
+  switchSpace('concebido');
+}
+
+/* =========================================================
+   SWITCH SPACE
+   ========================================================= */
+function switchSpace(space) {
+  currentSpace = space;
+
+  // Limpiar capas anteriores
+  clearAllLayers();
+  closePanel();
+
+  // Tab activo
+  document.querySelectorAll('.space-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.space === space);
+  });
+
+  // Badge
+  const cfg = SPACE_CONFIG[space];
+  document.getElementById('badge-title').textContent = cfg.badge;
+  document.getElementById('badge-sub').textContent = cfg.sub;
+  const badge = document.getElementById('space-badge');
+  badge.className = space === 'concebido' ? '' : space;
+
+  // Sidebar title
+  const titles = {
+    concebido: 'Capas del Espacio Concebido',
+    percibido: 'Capas del Espacio Percibido',
+    vivido: 'Capas del Espacio Vivido'
+  };
+  document.getElementById('sidebar-title').textContent = titles[space];
+
+  // Cargar datos según espacio
+  if (space === 'concebido') loadConcebido();
+  else if (space === 'percibido') loadPercibido();
+  else loadVivido();
+
+  updateLegend(space);
+  updateFilters(space);
+  updateLayerControls(space);
+}
+
+/* =========================================================
+   ESPACIO CONCEBIDO
+   ========================================================= */
+function loadConcebido() {
+  const group = L.layerGroup().addTo(map);
+  layerGroups['proyectos'] = group;
+  activeLayers['proyectos'] = true;
+
+  PROYECTOS_CONCEBIDOS.forEach(p => {
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:42px;height:42px;border-radius:50%;
+        background:${p.color};
+        display:flex;align-items:center;justify-content:center;
+        font-size:18px;cursor:pointer;
+        box-shadow:0 4px 12px rgba(0,0,0,0.25);
+        border:3px solid #fff;
+        transition:transform 0.2s;
+      " title="${p.nombre}">${p.icono}</div>`,
+      iconSize: [42, 42], iconAnchor: [21, 21]
+    });
+
+    const marker = L.marker(p.coord, { icon }).addTo(group);
+    marker.bindTooltip(p.nombre, { className: 'custom-tooltip', direction: 'top', offset: [0, -24] });
+    marker.on('click', () => showConcebidoPanel(p));
+
+    // Halo de área de influencia
+    L.circle(p.coord, {
+      radius: 180, color: p.color, weight: 1.5,
+      fillColor: p.color, fillOpacity: 0.08, dashArray: '4,3'
+    }).addTo(group);
+  });
+
+  // También cargar lugares
+  loadLugaresCluster();
+}
+
+function showConcebidoPanel(p) {
+  document.getElementById('panel-header').className = 'panel-header';
+  document.getElementById('panel-cat').textContent = p.tipo;
+  document.getElementById('panel-title').textContent = p.nombre;
+  document.getElementById('panel-sub').textContent = `${p.anio} · Estado: ${p.estado}`;
+
+  let html = '';
+
+  // Timeline
+  html += `<div style="margin-bottom:14px;">
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:10px;">Cronología</div>
+    <div class="timeline">`;
+  p.timeline.forEach(t => {
+    html += `<div class="timeline-item">
+      <div class="timeline-dot" style="background:${p.color};box-shadow:0 0 0 2px ${p.color}"></div>
+      <div class="timeline-year">${t.año}</div>
+      <div class="timeline-text">${t.texto}</div>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  // QA Blocks
+  const qas = [
+    { q: '¿En qué consiste?', a: p.descripcion },
+    { q: '¿Cuál era el objetivo?', a: p.objetivo },
+    { q: '¿A quién beneficiaba?', a: p.beneficiarios },
+    { q: '¿Quién lo promovió?', a: p.promotor },
+    { q: '¿Se realizó?', a: p.realizado ? `✅ Sí. ${p.consecuencias}` : `⏳ Parcialmente. ${p.consecuencias}` },
+    { q: '¿Qué habría pasado si no se realizaba?', a: p.hipotetico }
+  ];
+  qas.forEach(qa => {
+    html += `<div class="qa-block">
+      <div class="qa-q">${qa.q}</div>
+      <div class="qa-a">${qa.a}</div>
+    </div>`;
+  });
+
+  // Indicadores
+  html += `<div style="margin-top:14px;">
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:10px;">Impacto estimado</div>
+    <div class="indicator-row">`;
+  const impLabels = { turismo: 'Turismo', social: 'Social', economico: 'Económico', ambiental: 'Ambiental' };
+  const impColors = { turismo: '#0ea5e9', social: '#8b5cf6', economico: '#f59e0b', ambiental: '#10b981' };
+  Object.entries(p.impacto).forEach(([k, v]) => {
+    html += `<div class="indicator">
+      <div class="ind-val" style="color:${impColors[k]}">${v}%</div>
+      <div class="ind-label">${impLabels[k]}</div>
+      <div class="ind-bar"><div class="ind-fill" style="width:${v}%;background:${impColors[k]}"></div></div>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  html += `<div class="btn-row">
+    <button class="panel-btn primary" style="background:${p.color}" onclick="closePanel()">Cerrar</button>
+    <button class="panel-btn secondary" onclick="map.flyTo([${p.coord}],16)">Ver en mapa</button>
+  </div>`;
+
+  document.getElementById('panel-body').innerHTML = html;
+  document.getElementById('info-panel').classList.add('visible');
+}
+
+/* =========================================================
+   ESPACIO PERCIBIDO
+   ========================================================= */
+function loadPercibido() {
+  const zonaGroup = L.layerGroup().addTo(map);
+  layerGroups['zonas'] = zonaGroup;
+  activeLayers['zonas'] = true;
+
+  ZONAS_PERCIBIDAS.forEach(z => {
+    const poly = L.polygon(z.coords, {
+      color: z.color, weight: 2, opacity: 0.8,
+      fillColor: z.color, fillOpacity: z.fillOpacity,
+      dashArray: ''
+    }).addTo(zonaGroup);
+
+    poly.bindTooltip(`<strong>${z.icono} ${z.nombre}</strong><br><small>${z.tipo}</small>`, {
+      sticky: true, className: 'custom-tooltip'
+    });
+    poly.on('click', () => showPercibidoPanel(z));
+    poly.on('mouseover', () => poly.setStyle({ fillOpacity: z.fillOpacity + 0.12 }));
+    poly.on('mouseout', () => poly.setStyle({ fillOpacity: z.fillOpacity }));
+
+    // Label en el centro
+    const center = poly.getBounds().getCenter();
+    L.marker(center, {
+      icon: L.divIcon({
+        className: '',
+        html: `<div style="
+          background:${z.color}ee;color:#fff;padding:3px 8px;border-radius:10px;
+          font-size:11px;font-weight:600;font-family:'DM Sans',sans-serif;
+          white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.2);
+        ">${z.icono} ${z.nombre}</div>`,
+        iconAnchor: [0, 0]
+      })
+    }).addTo(zonaGroup);
+  });
+
+  loadLugaresCluster();
+}
+
+function showPercibidoPanel(z) {
+  document.getElementById('panel-header').className = 'panel-header blue';
+  document.getElementById('panel-cat').textContent = z.tipo;
+  document.getElementById('panel-title').textContent = `${z.icono} ${z.nombre}`;
+  document.getElementById('panel-sub').textContent = 'Espacio Percibido · Lefebvre';
+
+  let html = '';
+
+  // QA blocks
+  const qas = [
+    { q: '¿Cuál es la realidad espacial?', a: z.realidad },
+    { q: '¿Por qué la ciudad tiene esa organización?', a: z.organizacion },
+    { q: '¿Quién organizó la ciudad aquí?', a: z.organizador },
+    { q: 'Descripción de la zona', a: z.descripcion }
+  ];
+  qas.forEach(qa => {
+    html += `<div class="qa-block blue">
+      <div class="qa-q">${qa.q}</div>
+      <div class="qa-a">${qa.a}</div>
+    </div>`;
+  });
+
+  // Pros y contras
+  html += `<div style="margin-bottom:12px;">
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:8px;">Consecuencias Urbanas</div>
+    <div class="tag-row">`;
+  z.pros.forEach(p => html += `<span class="tag pos">✓ ${p}</span>`);
+  z.contras.forEach(c => html += `<span class="tag neg">✗ ${c}</span>`);
+  html += `</div></div>`;
+
+  // Indicadores
+  html += `<div style="margin-bottom:12px;">
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:10px;">Indicadores Urbanos</div>
+    <div class="indicator-row">`;
+  const indMap = {
+    comercio: { label: 'Comercio', color: '#f59e0b' },
+    turismo: { label: 'Turismo', color: '#0ea5e9' },
+    habitabilidad: { label: 'Habitabilidad', color: '#10b981' },
+    seguridad: { label: 'Seguridad', color: '#8b5cf6' }
+  };
+  Object.entries(z.indicadores).forEach(([k, v]) => {
+    const cfg = indMap[k];
+    html += `<div class="indicator">
+      <div class="ind-val" style="color:${cfg.color}">${v}</div>
+      <div class="ind-label">${cfg.label}</div>
+      <div class="ind-bar"><div class="ind-fill" style="width:${v}%;background:${cfg.color}"></div></div>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  html += `<div class="btn-row">
+    <button class="panel-btn primary" style="background:var(--blue)" onclick="closePanel()">Cerrar</button>
+    <button class="panel-btn secondary" onclick="map.flyToBounds([${JSON.stringify(z.coords)}], {padding:[40,40]})">Ver zona</button>
+  </div>`;
+
+  document.getElementById('panel-body').innerHTML = html;
+  document.getElementById('info-panel').classList.add('visible');
+}
+
+/* =========================================================
+   ESPACIO VIVIDO
+   ========================================================= */
+function loadVivido() {
+  const vivGroup = L.layerGroup().addTo(map);
+  layerGroups['vivencias'] = vivGroup;
+  activeLayers['vivencias'] = true;
+
+  VIVENCIAS.forEach(v => {
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:46px;height:46px;border-radius:12px;
+        background:#fff;
+        display:flex;align-items:center;justify-content:center;
+        font-size:22px;cursor:pointer;
+        box-shadow:0 4px 16px rgba(0,0,0,0.2);
+        border:2.5px solid ${v.color};
+        transition:transform 0.2s;
+      ">${v.icono}</div>`,
+      iconSize: [46, 46], iconAnchor: [23, 23]
+    });
+    const marker = L.marker(v.coord, { icon }).addTo(vivGroup);
+    marker.bindTooltip(`<strong>${v.nombre}</strong><br><small>${v.tipo}</small>`, {
+      className: 'custom-tooltip', direction: 'top', offset: [0, -28]
+    });
+    marker.on('click', () => showVividoPanel(v));
+  });
+
+  loadLugaresCluster();
+}
+
+function showVividoPanel(v) {
+  document.getElementById('panel-header').className = 'panel-header green';
+  document.getElementById('panel-cat').textContent = v.tipo;
+  document.getElementById('panel-title').textContent = v.nombre;
+  document.getElementById('panel-sub').textContent = `Horario: ${v.horario}`;
+
+  let html = '';
+
+  // Experiencia
+  html += `<div class="qa-block green">
+    <div class="qa-q">Experiencia cotidiana</div>
+    <div class="qa-a">${v.experiencia}</div>
+  </div>`;
+  html += `<div class="qa-block green">
+    <div class="qa-q">Vida diaria en este lugar</div>
+    <div class="qa-a">${v.cotidianidad}</div>
+  </div>`;
+
+  // Galería multimedia
+  html += `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin:12px 0 8px;">Galería Visual</div>`;
+  html += `<div class="media-gallery">`;
+  v.media.forEach(m => {
+    html += `<div class="media-thumb" style="background:linear-gradient(135deg,${v.color}22,${v.color}44)">
+      <span style="font-size:32px">${m.emoji}</span>
+      <div class="media-overlay"><i class="fa fa-expand"></i></div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Indicadores semáforo
+  html += `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:10px;">Indicadores Urbanos</div>`;
+  html += `<div class="indicator-row">`;
+  const indViv = [
+    { k: 'seguridad', val: v.seguridad, label: 'Seguridad', color: colorSemaforo(v.seguridad) },
+    { k: 'movilidad', val: v.movilidad, label: 'Movilidad', color: colorSemaforo(v.movilidad) },
+    { k: 'servicios', val: v.servicios, label: 'Servicios', color: colorSemaforo(v.servicios) }
+  ];
+  indViv.forEach(i => {
+    html += `<div class="indicator">
+      <div class="ind-val" style="color:${i.color}">${i.val}</div>
+      <div class="ind-label">${i.label}</div>
+      <div class="ind-bar"><div class="ind-fill" style="width:${i.val}%;background:${i.color}"></div></div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Problemas y logros
+  html += `<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:8px;">Realidad Social</div>`;
+  html += `<div class="tag-row" style="margin-bottom:10px;">`;
+  v.logros.forEach(l => html += `<span class="tag pos">✓ ${l}</span>`);
+  v.problemas.forEach(p => html += `<span class="tag neg">✗ ${p}</span>`);
+  html += `</div>`;
+
+  // Transporte
+  html += `<div class="qa-block green">
+    <div class="qa-q">Transporte público</div>
+    <div class="qa-a">${v.transporte}</div>
+  </div>`;
+
+  html += `<div class="btn-row">
+    <button class="panel-btn primary" style="background:var(--green)" onclick="closePanel()">Cerrar</button>
+    <button class="panel-btn secondary" onclick="map.flyTo([${v.coord}],16)">Ver en mapa</button>
+  </div>`;
+
+  document.getElementById('panel-body').innerHTML = html;
+  document.getElementById('info-panel').classList.add('visible');
+}
+
+function colorSemaforo(val) {
+  if (val >= 70) return '#10b981';
+  if (val >= 50) return '#f59e0b';
+  return '#ef4444';
+}
+
+/* =========================================================
+   LUGARES CLUSTER (común a todos los espacios)
+   ========================================================= */
+let activeCategories = new Set(Object.keys(CATEGORIAS));
+
+function loadLugaresCluster() {
+  if (clusterGroup) { map.removeLayer(clusterGroup); }
+
+  clusterGroup = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: 50,
+    iconCreateFunction: cluster => L.divIcon({
+      html: `<div style="
+        background:var(--text);color:#fff;width:36px;height:36px;
+        border-radius:50%;display:flex;align-items:center;justify-content:center;
+        font-weight:700;font-size:13px;font-family:'DM Sans',sans-serif;
+        box-shadow:0 2px 8px rgba(0,0,0,0.3);
+      ">${cluster.getChildCount()}</div>`,
+      iconSize: [36, 36], className: ''
+    })
+  });
+
+  LUGARES.filter(l => activeCategories.has(l.cat)).forEach(l => {
+    const catCfg = CATEGORIAS[l.cat];
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:34px;height:34px;border-radius:8px;
+        background:${catCfg.color};
+        display:flex;align-items:center;justify-content:center;
+        font-size:16px;cursor:pointer;
+        box-shadow:0 3px 10px rgba(0,0,0,0.2);
+        border:2px solid #fff;
+      ">${l.icono}</div>`,
+      iconSize: [34, 34], iconAnchor: [17, 17]
+    });
+
+    const marker = L.marker(l.coord, { icon });
+    marker.bindTooltip(l.nombre, { className: 'custom-tooltip', direction: 'top', offset: [0, -20] });
+    marker.on('click', () => showLugarPanel(l));
+    clusterGroup.addLayer(marker);
+  });
+
+  map.addLayer(clusterGroup);
+  layerGroups['lugares'] = clusterGroup;
+}
+
+function showLugarPanel(l) {
+  const catCfg = CATEGORIAS[l.cat];
+
+  // Choose header color based on category
+  const headerColors = {
+    museo: 'purple', iglesia: 'amber', restaurante: '', mercado: 'amber',
+    hotel: 'blue', universidad: 'purple', hospital: 'teal', parque: 'green',
+    monumento: '', transporte: 'blue'
+  };
+  const hClass = headerColors[l.cat] || '';
+
+  document.getElementById('panel-header').className = `panel-header${hClass ? ' ' + hClass : ''}`;
+  document.getElementById('panel-cat').textContent = catCfg.label;
+  document.getElementById('panel-title').textContent = l.nombre;
+  document.getElementById('panel-sub').textContent = l.addr;
+
+  let html = `
+    <div class="info-row">
+      <div class="info-icon" style="background:${catCfg.color}22;color:${catCfg.color}">${l.icono}</div>
+      <div class="info-content">
+        <div class="info-label">Descripción</div>
+        <div class="info-val">${l.desc}</div>
+      </div>
+    </div>
+    <div class="info-row">
+      <div class="info-icon">📍</div>
+      <div class="info-content">
+        <div class="info-label">Dirección</div>
+        <div class="info-val">${l.addr}</div>
+      </div>
+    </div>
+    <div class="info-row">
+      <div class="info-icon">🌐</div>
+      <div class="info-content">
+        <div class="info-label">Coordenadas</div>
+        <div class="info-val">${l.coord[0].toFixed(4)}°N, ${l.coord[1].toFixed(4)}°W</div>
+      </div>
+    </div>
+    <div class="info-row">
+      <div class="info-icon">🏷️</div>
+      <div class="info-content">
+        <div class="info-label">Categoría</div>
+        <div class="info-val"><span class="tag neu">${catCfg.icon} ${catCfg.label}</span></div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="panel-btn primary" style="background:${catCfg.color}" onclick="window.open('https://maps.google.com?q=${l.coord[0]},${l.coord[1]}','_blank')">
+        <i class="fa fa-directions"></i> Cómo llegar
+      </button>
+      <button class="panel-btn secondary" onclick="map.flyTo([${l.coord}],17)">
+        <i class="fa fa-search-plus"></i> Enfocar
+      </button>
+    </div>`;
+
+  document.getElementById('panel-body').innerHTML = html;
+  document.getElementById('info-panel').classList.add('visible');
+}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+function initSidebar() {
+  updateFilters('concebido');
+  updateLayerControls('concebido');
+}
+
+function updateFilters(space) {
+  const el = document.getElementById('filter-chips');
+  el.innerHTML = '';
+  el.className = `filter-chips space-${space}`;
+
+  if (space === 'concebido') {
+    const tipos = [...new Set(PROYECTOS_CONCEBIDOS.map(p => p.tipo))];
+    tipos.forEach(t => {
+      const chip = document.createElement('button');
+      chip.className = 'filter-chip active';
+      chip.textContent = t;
+      chip.onclick = () => { chip.classList.toggle('active'); };
+      el.appendChild(chip);
+    });
+  } else if (space === 'percibido') {
+    const tipos = [...new Set(ZONAS_PERCIBIDAS.map(z => z.tipo))];
+    tipos.forEach(t => {
+      const chip = document.createElement('button');
+      chip.className = 'filter-chip active';
+      chip.textContent = t.split(' ').slice(-1)[0];
+      chip.title = t;
+      chip.onclick = () => { chip.classList.toggle('active'); };
+      el.appendChild(chip);
+    });
+  } else {
+    Object.entries(CATEGORIAS).forEach(([k, v]) => {
+      const chip = document.createElement('button');
+      chip.className = 'filter-chip active';
+      chip.textContent = `${v.icon} ${v.label}`;
+      chip.onclick = () => {
+        chip.classList.toggle('active');
+        if (chip.classList.contains('active')) activeCategories.add(k);
+        else activeCategories.delete(k);
+        loadLugaresCluster();
+      };
+      el.appendChild(chip);
+    });
+  }
+}
+
+function updateLayerControls(space) {
+  const el = document.getElementById('layer-controls');
+  el.innerHTML = '';
+
+  const layers = {
+    concebido: [
+      { key: 'proyectos', label: 'Proyectos Urbanos', color: '#c84b2f' },
+      { key: 'lugares', label: 'Lugares Destacados', color: '#6b7280' }
+    ],
+    percibido: [
+      { key: 'zonas', label: 'Zonas Urbanas', color: '#2563a8' },
+      { key: 'lugares', label: 'Equipamiento', color: '#6b7280' }
+    ],
+    vivido: [
+      { key: 'vivencias', label: 'Puntos de Vivencia', color: '#3a7d44' },
+      { key: 'lugares', label: 'Servicios y Lugares', color: '#6b7280' }
+    ]
+  };
+
+  (layers[space] || []).forEach(l => {
+    const row = document.createElement('div');
+    row.className = 'layer-toggle';
+    row.innerHTML = `
+      <div class="layer-dot" style="background:${l.color}"></div>
+      <div class="layer-name">${l.label}</div>
+      <div class="toggle-switch on" id="toggle-${l.key}"></div>
+    `;
+    row.onclick = () => {
+      const sw = document.getElementById(`toggle-${l.key}`);
+      const isOn = sw.classList.toggle('on');
+      const lg = layerGroups[l.key];
+      if (lg) {
+        isOn ? map.addLayer(lg) : map.removeLayer(lg);
+      }
+    };
+    el.appendChild(row);
+  });
+}
+
+function updateLegend(space) {
+  const legendItems = document.getElementById('legend-items');
+  legendItems.innerHTML = '';
+
+  if (space === 'concebido') {
+    PROYECTOS_CONCEBIDOS.forEach(p => {
+      legendItems.innerHTML += `<div class="legend-item"><div class="legend-color" style="background:${p.color}"></div>${p.nombre}</div>`;
+    });
+  } else if (space === 'percibido') {
+    ZONAS_PERCIBIDAS.forEach(z => {
+      legendItems.innerHTML += `<div class="legend-item"><div class="legend-color" style="background:${z.color}"></div>${z.nombre}</div>`;
+    });
+  } else {
+    [
+      { label: 'Alta habitabilidad (≥70)', color: '#10b981' },
+      { label: 'Media habitabilidad (50–69)', color: '#f59e0b' },
+      { label: 'Baja habitabilidad (<50)', color: '#ef4444' }
+    ].forEach(l => {
+      legendItems.innerHTML += `<div class="legend-item"><div class="legend-color" style="background:${l.color}"></div>${l.label}</div>`;
+    });
+  }
+}
+
+/* =========================================================
+   MINI CHART
+   ========================================================= */
+function buildMiniChart() {
+  const chartEl = document.getElementById('mini-chart');
+  const labelsEl = document.getElementById('mini-labels');
+  const data = [
+    { label: 'Hist.', val: 18, color: '#c84b2f' },
+    { label: 'Resid.', val: 35, color: '#3b82f6' },
+    { label: 'Ind.', val: 12, color: '#6b7280' },
+    { label: 'Turís.', val: 10, color: '#d97706' },
+    { label: 'Educ.', val: 8, color: '#8b5cf6' },
+    { label: 'Periferia', val: 17, color: '#ef4444' }
+  ];
+  const max = Math.max(...data.map(d => d.val));
+  data.forEach(d => {
+    const bar = document.createElement('div');
+    bar.className = 'mini-bar';
+    bar.style.cssText = `height:${(d.val / max) * 100}%;background:${d.color};title:'${d.label}:${d.val}%'`;
+    bar.title = `${d.label}: ${d.val}%`;
+    chartEl.appendChild(bar);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'mini-label';
+    lbl.textContent = d.label;
+    labelsEl.appendChild(lbl);
+  });
+}
+
+/* =========================================================
+   SEARCH
+   ========================================================= */
+function handleSearch(query) {
+  const res = document.getElementById('search-results');
+  if (!query.trim()) { res.style.display = 'none'; return; }
+
+  const q = query.toLowerCase();
+  const hits = [
+    ...LUGARES.filter(l => l.nombre.toLowerCase().includes(q) || l.addr.toLowerCase().includes(q)).map(l => ({
+      nombre: l.nombre, tipo: CATEGORIAS[l.cat]?.label, icon: l.icono,
+      color: CATEGORIAS[l.cat]?.color, coord: l.coord, fn: () => { map.flyTo(l.coord, 17); showLugarPanel(l); }
+    })),
+    ...ZONAS_PERCIBIDAS.filter(z => z.nombre.toLowerCase().includes(q)).map(z => ({
+      nombre: z.nombre, tipo: z.tipo, icon: z.icono, color: z.color,
+      coord: z.coords[0], fn: () => { if (currentSpace !== 'percibido') switchSpace('percibido'); }
+    })),
+    ...PROYECTOS_CONCEBIDOS.filter(p => p.nombre.toLowerCase().includes(q)).map(p => ({
+      nombre: p.nombre, tipo: p.tipo, icon: p.icono, color: p.color,
+      coord: p.coord, fn: () => { if (currentSpace !== 'concebido') switchSpace('concebido'); map.flyTo(p.coord, 16); showConcebidoPanel(p); }
+    }))
+  ].slice(0, 8);
+
+  if (!hits.length) { res.style.display = 'none'; return; }
+
+  res.innerHTML = hits.map(h => `
+    <div class="search-item" onclick="(${h.fn.toString()})();document.getElementById('search-results').style.display='none';document.getElementById('search-input').value=''">
+      <div class="search-item-icon" style="background:${h.color}22;color:${h.color}">${h.icon}</div>
+      <div>
+        <div style="font-size:13px;font-weight:500;color:var(--text)">${h.nombre}</div>
+        <div style="font-size:11px;color:var(--text3)">${h.tipo}</div>
+      </div>
+    </div>
+  `).join('');
+  res.style.display = 'block';
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#search-wrap'))
+    document.getElementById('search-results').style.display = 'none';
+});
+
+/* =========================================================
+   HELPERS UI
+   ========================================================= */
+function closePanel() {
+  document.getElementById('info-panel').classList.remove('visible');
+}
+
+let legendVisible = true;
+function toggleLegend() {
+  legendVisible = !legendVisible;
+  document.getElementById('legend').style.display = legendVisible ? 'block' : 'none';
+}
+
+let sidebarOpen = true;
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const isMobile = window.innerWidth < 768;
+  if (isMobile) {
+    sb.classList.toggle('open');
+  } else {
+    sidebarOpen = !sidebarOpen;
+    sb.style.marginLeft = sidebarOpen ? '0' : `-${getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')}`;
+    if (!sidebarOpen) sb.style.display = 'flex';
+  }
+}
+
+function clearAllLayers() {
+  Object.values(layerGroups).forEach(lg => { if (lg) map.removeLayer(lg); });
+  layerGroups = {};
+  if (clusterGroup) { map.removeLayer(clusterGroup); clusterGroup = null; }
+}
+
+/* =========================================================
+   MAP CLICK para cerrar panel
+   ========================================================= */
+// Cerrar panel al hacer clic en mapa vacío
+document.getElementById('map').addEventListener('click', e => {
+  if (e.target === document.getElementById('map') || e.target.closest('.leaflet-tile')) {
+    // Solo cierra si el clic NO fue en un marcador (Leaflet propaga primero al marker)
+  }
+});
+
+</script>
+</body>
+</html>
